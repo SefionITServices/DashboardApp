@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { Check, KeyRound, Loader2, PlugZap, RefreshCw, ShieldCheck, X } from "lucide-react";
 import { useChangePassword, useCredentialStatus, useSaveCredentials, useSyncNow, useTestConnector, type CredentialStatus } from "../api";
 import { tokens } from "@safon/shared/tokens";
+import { UsersPage } from "./UsersPage";
 
 const TEST_ID_BY_ENV: Record<string, string> = {
   LEVELPLAY_SECRET_KEY: "levelplay",
@@ -10,6 +11,8 @@ const TEST_ID_BY_ENV: Record<string, string> = {
   INMOBI_API_KEY: "inmobi",
   LIFTOFF_REPORTING_API_KEY: "liftoff",
 };
+
+export type SettingsTab = "keys" | "users" | "security";
 
 interface TestResult { ok: boolean; text: string }
 
@@ -101,14 +104,52 @@ function CredentialCard({ cred }: { cred: CredentialStatus }) {
   );
 }
 
-export function SettingsPage() {
+function KeysTab() {
   const creds = useCredentialStatus();
   const syncNow = useSyncNow();
+  const [syncMsg, setSyncMsg] = useState<string | null>(null);
+
+  function onSync() {
+    setSyncMsg(null);
+    syncNow.mutate(undefined, {
+      onSuccess: (r) => setSyncMsg(`Sync finished — ${r.rows} rows persisted. Refresh the Revenue dashboard.`),
+      onError: (err) => setSyncMsg(`Sync failed: ${err.message}`),
+    });
+  }
+
+  return (
+    <section aria-label="API credentials" className="border border-hairline bg-white px-5 py-4" style={{ borderRadius: tokens.radius.lg }}>
+      <h2 className="flex items-center gap-2 text-[14px] font-semibold"><ShieldCheck size={16} className="text-payable" /> Network API credentials</h2>
+      <p className="mt-1 text-[13px] leading-relaxed text-ink-muted">
+        Keys are stored **only on the server** (the API's `.env` file) and are never sent back to this browser — this page shows
+        only “Set / Not set”. Paste a rotated value and Save; it takes effect immediately (cached tokens are reset). Rotate any key
+        in its platform console if it is ever exposed.
+      </p>
+      {creds.isLoading && <p className="mt-3 text-[13px] text-ink-muted">Loading credential status…</p>}
+      {creds.isError && <p className="mt-3 text-[13px] text-bad">Could not load settings (admins only). {creds.error.message}</p>}
+      <div className="mt-4 grid gap-3 lg:grid-cols-2">
+        {creds.data?.credentials.map((c) => <CredentialCard key={c.envName} cred={c} />)}
+      </div>
+      <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-hairline pt-4">
+        <button
+          type="button" onClick={onSync} disabled={syncNow.isPending}
+          className="inline-flex items-center gap-1.5 bg-ink px-4 py-2 text-[13px] font-medium text-white disabled:opacity-50"
+          style={{ borderRadius: tokens.radius.md }}
+        >
+          {syncNow.isPending ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />}
+          Run sync now (14-day lookback)
+        </button>
+        {syncMsg && <span className="text-[13px] text-ink-muted">{syncMsg}</span>}
+      </div>
+    </section>
+  );
+}
+
+function SecurityTab() {
   const changePw = useChangePassword();
   const [currentPw, setCurrentPw] = useState("");
   const [newPw, setNewPw] = useState("");
   const [pwMsg, setPwMsg] = useState<string | null>(null);
-  const [syncMsg, setSyncMsg] = useState<string | null>(null);
 
   function onChangePassword(e: FormEvent) {
     e.preventDefault();
@@ -122,58 +163,56 @@ export function SettingsPage() {
     );
   }
 
-  function onSync() {
-    setSyncMsg(null);
-    syncNow.mutate(undefined, {
-      onSuccess: (r) => setSyncMsg(`Sync finished — ${r.rows} rows persisted. Refresh the Revenue dashboard.`),
-      onError: (err) => setSyncMsg(`Sync failed: ${err.message}`),
-    });
-  }
-
   return (
-    <div className="space-y-4">
-      <section aria-label="API credentials" className="border border-hairline bg-white px-5 py-4" style={{ borderRadius: tokens.radius.lg }}>
-        <h2 className="flex items-center gap-2 text-[14px] font-semibold"><ShieldCheck size={16} className="text-payable" /> Network API credentials</h2>
-        <p className="mt-1 text-[13px] leading-relaxed text-ink-muted">
-          Keys are stored **only on the server** (the API's `.env` file) and are never sent back to this browser — this page shows
-          only “Set / Not set”. Paste a rotated value and Save; it takes effect immediately (cached tokens are reset). Rotate any key
-          in its platform console if it is ever exposed.
-        </p>
-        {creds.isLoading && <p className="mt-3 text-[13px] text-ink-muted">Loading credential status…</p>}
-        {creds.isError && <p className="mt-3 text-[13px] text-bad">Could not load settings (admins only). {creds.error.message}</p>}
-        <div className="mt-4 grid gap-3 lg:grid-cols-2">
-          {creds.data?.credentials.map((c) => <CredentialCard key={c.envName} cred={c} />)}
+    <section aria-label="Change password" className="border border-hairline bg-white px-5 py-4" style={{ borderRadius: tokens.radius.lg }}>
+      <h2 className="text-[14px] font-semibold">Your password</h2>
+      <form onSubmit={onChangePassword} className="mt-3 flex flex-wrap items-end gap-2">
+        <div>
+          <label htmlFor="cur-pw" className="block text-[12px] font-medium text-ink-muted">Current password</label>
+          <input id="cur-pw" type="password" autoComplete="current-password" value={currentPw} onChange={(e) => setCurrentPw(e.target.value)} className="tnum mt-1 border border-hairline px-2.5 py-1.5 text-[13px] outline-none focus:border-ink" />
         </div>
-        <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-hairline pt-4">
+        <div>
+          <label htmlFor="new-pw" className="block text-[12px] font-medium text-ink-muted">New password (min 8)</label>
+          <input id="new-pw" type="password" autoComplete="new-password" value={newPw} onChange={(e) => setNewPw(e.target.value)} className="tnum mt-1 border border-hairline px-2.5 py-1.5 text-[13px] outline-none focus:border-ink" />
+        </div>
+        <button type="submit" disabled={changePw.isPending || !currentPw || newPw.length < 8} className="px-4 py-1.5 text-[13px] font-medium text-ink ring-1 ring-hairline hover:bg-stone-100 disabled:opacity-40" style={{ borderRadius: tokens.radius.sm }}>
+          Update password
+        </button>
+        {pwMsg && <span className="text-[13px] text-ink-muted">{pwMsg}</span>}
+      </form>
+      <p className="mt-2 text-[12px] text-ink-faint">Use a unique password you don't reuse elsewhere. Admins can reset a user's password from the Users tab.</p>
+    </section>
+  );
+}
+
+const TABS: { id: SettingsTab; label: string }[] = [
+  { id: "keys", label: "API Keys" },
+  { id: "users", label: "Users" },
+  { id: "security", label: "Security" },
+];
+
+export function SettingsPage({ initialTab = "keys" }: { initialTab?: SettingsTab }) {
+  const [tab, setTab] = useState<SettingsTab>(initialTab);
+  return (
+    <div>
+      <h1 className="text-[24px] font-semibold leading-tight tracking-tight">Settings</h1>
+      <p className="mt-0.5 text-[13px] text-ink-muted">API credentials, users, and your account security — administrators only.</p>
+      <div role="tablist" aria-label="Settings sections" className="mt-4 inline-flex flex-wrap gap-1 border border-hairline bg-white p-1" style={{ borderRadius: tokens.radius.lg }}>
+        {TABS.map((t) => (
           <button
-            type="button" onClick={onSync} disabled={syncNow.isPending}
-            className="inline-flex items-center gap-1.5 bg-ink px-4 py-2 text-[13px] font-medium text-white disabled:opacity-50"
+            key={t.id} type="button" role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}
+            className={`px-3.5 py-1.5 text-[13px] font-medium transition ${tab === t.id ? "bg-ink text-white" : "text-ink-muted hover:bg-stone-100"}`}
             style={{ borderRadius: tokens.radius.md }}
           >
-            {syncNow.isPending ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />}
-            Run sync now (14-day lookback)
+            {t.label}
           </button>
-          {syncMsg && <span className="text-[13px] text-ink-muted">{syncMsg}</span>}
-        </div>
-      </section>
-
-      <section aria-label="Change password" className="border border-hairline bg-white px-5 py-4" style={{ borderRadius: tokens.radius.lg }}>
-        <h2 className="text-[14px] font-semibold">Your password</h2>
-        <form onSubmit={onChangePassword} className="mt-3 flex flex-wrap items-end gap-2">
-          <div>
-            <label htmlFor="cur-pw" className="block text-[12px] font-medium text-ink-muted">Current password</label>
-            <input id="cur-pw" type="password" autoComplete="current-password" value={currentPw} onChange={(e) => setCurrentPw(e.target.value)} className="tnum mt-1 border border-hairline px-2.5 py-1.5 text-[13px] outline-none focus:border-ink" />
-          </div>
-          <div>
-            <label htmlFor="new-pw" className="block text-[12px] font-medium text-ink-muted">New password (min 8)</label>
-            <input id="new-pw" type="password" autoComplete="new-password" value={newPw} onChange={(e) => setNewPw(e.target.value)} className="tnum mt-1 border border-hairline px-2.5 py-1.5 text-[13px] outline-none focus:border-ink" />
-          </div>
-          <button type="submit" disabled={changePw.isPending || !currentPw || newPw.length < 8} className="px-4 py-1.5 text-[13px] font-medium text-ink ring-1 ring-hairline hover:bg-stone-100 disabled:opacity-40" style={{ borderRadius: tokens.radius.sm }}>
-            Update password
-          </button>
-          {pwMsg && <span className="text-[13px] text-ink-muted">{pwMsg}</span>}
-        </form>
-      </section>
+        ))}
+      </div>
+      <div className="mt-4">
+        {tab === "keys" && <KeysTab />}
+        {tab === "users" && <UsersPage />}
+        {tab === "security" && <SecurityTab />}
+      </div>
     </div>
   );
 }

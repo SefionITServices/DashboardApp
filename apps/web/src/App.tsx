@@ -1,21 +1,25 @@
 import { useEffect, useState, useTransition } from "react";
-import { AlertTriangle, BarChart3, LogOut, RefreshCw, Settings2, Users } from "lucide-react";
+import { AlertTriangle, BarChart3, LogOut, RefreshCw, Settings2 } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { RANGES, fmtNum, fmtPct, fmtUsd, type RangeKey } from "@safon/shared";
 import { tokens } from "@safon/shared/tokens";
 import { UNAUTHORIZED_EVENT, useDashboard, useLogout, useMe } from "./api";
 import { GapChart } from "./components/GapChart";
 import { ReconTable, varianceTone } from "./components/ReconTable";
+import { DailyTable } from "./components/DailyTable";
 import { LoginPage } from "./components/LoginPage";
-import { SettingsPage } from "./components/SettingsPage";
-import { UsersPage } from "./components/UsersPage";
+import { SettingsPage, type SettingsTab } from "./components/SettingsPage";
 
-type Page = "revenue" | "settings" | "users";
+type Page = "revenue" | "settings";
 const RANGE_LABEL: Record<RangeKey, string> = { "7d": "7D", "14d": "14D", "30d": "30D", mtd: "MTD" };
 
 function pageFromHash(): Page {
   const h = window.location.hash.replace("#/", "");
-  return h === "settings" || h === "users" ? h : "revenue";
+  return h === "settings" || h === "users" ? "settings" : "revenue";
+}
+
+function settingsTabFromHash(): SettingsTab {
+  return window.location.hash.replace("#/", "") === "users" ? "users" : "keys";
 }
 
 function RevenueDashboard() {
@@ -103,6 +107,8 @@ function RevenueDashboard() {
 
           <GapChart data={data} />
 
+          <DailyTable data={data} />
+
           <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_300px]">
             <ReconTable data={data} />
             <aside aria-label="Sync health" className="h-fit border border-hairline bg-white px-5 py-4" style={{ borderRadius: tokens.radius.lg }}>
@@ -171,18 +177,29 @@ export function App() {
 
   const isAdmin = me.data.role === "admin";
   const navBtn = (active: boolean) =>
-    `inline-flex items-center gap-1.5 px-3 py-1.5 text-[13px] font-medium transition ${active ? "bg-ink text-white" : "text-ink-muted hover:bg-stone-100"}`;
+    `inline-flex items-center gap-1.5 px-3.5 py-1.5 text-[13px] font-medium transition ${active ? "bg-ink text-white" : "text-ink-muted hover:bg-stone-100"}`;
 
   return (
-    <div className="mx-auto min-h-screen max-w-[1240px] px-4 pb-16 pt-6 sm:px-6">
-      <header className="border-b-2 border-ink pb-4">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-ink-faint">Safon · Revenue operations</p>
-            <h1 className="mt-1 text-[22px] font-semibold leading-tight tracking-tight">Ad Performance Dashboard</h1>
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="tnum text-[12px] text-ink-muted">
+    <div className="min-h-screen">
+      {/* ── Navigation banner (sticky) ─────────────────────────────── */}
+      <header className="sticky top-0 z-40 border-b-2 border-ink bg-paper">
+        <div className="mx-auto flex max-w-[1240px] flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2.5 sm:px-6">
+          <button type="button" onClick={() => go("revenue")} className="flex items-baseline gap-2 text-left">
+            <span className="text-[15px] font-bold tracking-tight">Safon</span>
+            <span className="hidden text-[12px] font-medium uppercase tracking-[0.14em] text-ink-faint sm:inline">Ad Performance</span>
+          </button>
+          <nav aria-label="Main navigation" className="flex flex-wrap items-center gap-1">
+            <button type="button" onClick={() => go("revenue")} aria-current={page === "revenue"} className={navBtn(page === "revenue")} style={{ borderRadius: tokens.radius.md }}>
+              <BarChart3 size={14} /> Revenue Dashboard
+            </button>
+            {isAdmin && (
+              <button type="button" onClick={() => go("settings")} aria-current={page === "settings"} className={navBtn(page === "settings")} style={{ borderRadius: tokens.radius.md }}>
+                <Settings2 size={14} /> Settings
+              </button>
+            )}
+          </nav>
+          <div className="ml-auto flex items-center gap-2">
+            <span className="tnum hidden text-[12px] text-ink-muted md:inline">
               {me.data.email} <span className="capitalize text-ink-faint">· {me.data.role}</span>
             </span>
             <button
@@ -193,29 +210,13 @@ export function App() {
             </button>
           </div>
         </div>
-        <nav aria-label="Dashboards" className="mt-4 flex flex-wrap gap-1">
-          <button type="button" onClick={() => go("revenue")} aria-current={page === "revenue"} className={navBtn(page === "revenue")} style={{ borderRadius: tokens.radius.md }}>
-            <BarChart3 size={14} /> Monetization revenue
-          </button>
-          {isAdmin && (
-            <>
-              <button type="button" onClick={() => go("settings")} aria-current={page === "settings"} className={navBtn(page === "settings")} style={{ borderRadius: tokens.radius.md }}>
-                <Settings2 size={14} /> Settings &amp; API keys
-              </button>
-              <button type="button" onClick={() => go("users")} aria-current={page === "users"} className={navBtn(page === "users")} style={{ borderRadius: tokens.radius.md }}>
-                <Users size={14} /> Users
-              </button>
-            </>
-          )}
-        </nav>
       </header>
 
-      <div className="mt-5">
+      <div className="mx-auto max-w-[1240px] px-4 pb-16 pt-5 sm:px-6">
         {page === "revenue" && <RevenueDashboard />}
-        {page === "settings" && isAdmin && <SettingsPage />}
-        {page === "users" && isAdmin && <UsersPage />}
-        {(page === "settings" || page === "users") && !isAdmin && (
-          <p className="text-[13px] text-ink-muted">This section is available to administrators only. Your role: {me.data.role}.</p>
+        {page === "settings" && isAdmin && <SettingsPage key={settingsTabFromHash()} initialTab={settingsTabFromHash()} />}
+        {page === "settings" && !isAdmin && (
+          <p className="text-[13px] text-ink-muted">Settings are available to administrators only. Your role: {me.data.role}.</p>
         )}
       </div>
     </div>
