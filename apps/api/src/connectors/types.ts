@@ -61,7 +61,7 @@ export function asRecord(v: unknown): Record<string, unknown> {
 export function asRows(v: unknown): Record<string, unknown>[] {
   if (Array.isArray(v)) return v.filter((x): x is Record<string, unknown> => typeof x === "object" && x !== null);
   const rec = asRecord(v);
-  for (const k of ["data", "rows", "results", "series"]) {
+  for (const k of ["data", "rows", "results", "series", "respList"]) {
     if (Array.isArray(rec[k])) return asRows(rec[k]);
   }
   return [];

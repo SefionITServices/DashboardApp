@@ -160,7 +160,10 @@ async function inmobiSessionId(): Promise<string> {
   });
   const list = asRows(body);
   const sessionId = str(list[0]?.sessionId);
-  if (!sessionId) throw new Error(`inmobi: session generation failed: ${JSON.stringify(body).slice(0, 200)}`);
+  if (!sessionId) {
+    const errs = (body as Record<string, unknown>).errorList;
+    throw new Error(`inmobi: session generation failed: ${JSON.stringify(errs ?? []).slice(0, 200)}`);
+  }
   inmobiSession = { id: sessionId, expiresAt: Date.now() + 7 * 60 * 60 * 1000 };
   return sessionId;
 }
