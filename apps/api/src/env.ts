@@ -1,4 +1,20 @@
+import { existsSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { z } from "zod";
+
+// Load apps/api/.env (values are never logged). Real environment variables win.
+try {
+  const here = dirname(fileURLToPath(import.meta.url));
+  for (const candidate of [join(here, "..", ".env"), join(process.cwd(), ".env")]) {
+    if (existsSync(candidate)) {
+      process.loadEnvFile(candidate);
+      break;
+    }
+  }
+} catch {
+  // No .env file (e.g. hosted env) — process.env alone is fine.
+}
 
 const envSchema = z.object({
   PORT: z.coerce.number().int().positive().default(3001),
@@ -12,6 +28,8 @@ const envSchema = z.object({
   UNITY_API_KEY: z.string().optional(),
   UNITY_ORG_ID: z.string().default("sefiontech"),
   INMOBI_API_KEY: z.string().optional(),
+  INMOBI_ACCOUNT_ID: z.string().default("5c4adf5ead674641a370a68f436cef17"),
+  INMOBI_USERNAME: z.string().optional(),
   LIFTOFF_REPORTING_API_KEY: z.string().optional(),
 });
 

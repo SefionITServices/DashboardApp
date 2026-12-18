@@ -96,9 +96,16 @@ export function buildDashboard(metrics: DailyMetric[], range: RangeKey, opts: { 
         impressions: f.some((r) => r.impressions !== null) ? f.reduce((s, r) => s + (r.impressions ?? 0), 0) : null,
       };
     });
+    // Derived state: credential/sunset states win; otherwise reflect what the
+    // rows actually say (all-threshold-suppressed payable, or no rows at all).
+    let derivedState: DataState = networkState(networkId, today);
+    if (derivedState === "OK") {
+      if (mine.length === 0) derivedState = opts.demo ? "OK" : "SYNC_ERROR";
+      else if (payableRevenue === null && mine.some((r) => r.state === "THRESHOLD_SUPPRESSED")) derivedState = "THRESHOLD_SUPPRESSED";
+    }
     return {
       networkId, name: NETWORK_META[networkId].name,
-      state: networkState(networkId, today),
+      state: derivedState,
       estimateRevenue, payableRevenue,
       varianceAbs: v.abs, variancePct: v.pct,
       impressions, requests,
@@ -142,14 +149,16 @@ export function buildDashboard(metrics: DailyMetric[], range: RangeKey, opts: { 
     },
     series, networks,
     sync: NETWORK_IDS.map((networkId) => ({
-      networkId, label: NETWORK_META[networkId].name, state: networkState(networkId, today),
-      detail: syncDetail(networkId, today),
+      networkId, label: NETWORK_META[networkId].name, state: networks.find((n) => n.networkId === networkId)?.state ?? networkState(networkId, today),
+      detail: syncDetail(networkId, today, networks.find((n) => n.networkId === networkId)?.state ?? "OK"),
       lastSyncedAt: opts.demo ? `${today}T06:00:00.000Z` : null,
     })),
   };
 }
 
-function syncDetail(networkId: NetworkId, today: string): string {
+function syncDetail(networkId: NetworkId, today: string, state: DataState = "OK"): string {
+  if (state === "SYNC_ERROR") return "No rows synced yet — connector error or missing credentials (see POST /api/sync/run output).";
+  if (state === "THRESHOLD_SUPPRESSED") return "Reporting OK, but revenue is threshold-suppressed at current volume (Meta omits it rather than showing $0).";
   switch (networkId) {
     case "meta": return "LevelPlay estimate present; Meta payable threshold-suppressed on low-volume days (never shown as $0).";
     case "liftoff": return "Reporting API key requested 2026-12-06, not yet issued — estimate-only until it arrives.";

@@ -45,3 +45,5 @@ pnpm --filter @safon/db db:push            # or apply drizzle/0000_*.sql
 ## Verified
 
 TypeScript strict passes in all 5 packages · web production build passes · Expo Android bundle exports (633 modules) · API endpoints sanity-checked (range validation, sync status, demo invariants: Liftoff payable stays `null`, Meta threshold suppression never renders as $0).
+
+**Live (2026-12-18):** LevelPlay + Meta connectors verified against the real APIs — first sync persisted 154 rows into Postgres (host port **5433**, since 5432 is taken by a native PostgreSQL). 14-day headline matches the original observation: LevelPlay Meta estimate ≈ $15.52 vs Meta payable threshold-suppressed (shown as "Below reporting threshold", never $0). Unity Ads awaits its API key; InMobi session generation currently fails server-side (`AUTH0_OBTAIN_TOKEN_FAILED` — verify the entered key is the Reporting API Key from InMobi Account Settings → API Key). Credentials are entered locally via `scripts\set-keys.bat` (masked prompts, preserve-on-skip) into the gitignored `apps/api/.env`.

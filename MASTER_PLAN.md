@@ -1,6 +1,6 @@
 # Safon Ad Performance Dashboard — Master Plan
 
-> Status: **v1 built & verified 2026-12-18** (demo mode; live per-network connectors env-gated for v2) · Prepared 2026-12-17 · Supersedes plan-only notes in `safon-revenue-dashboard-plan.md`
+> Status: **LIVE for LevelPlay + Meta (verified 2026-12-18)** — first sync persisted 154 rows; dashboard `demo=false`. Unity pending key, InMobi blocked on session auth (AUTH0 error), Liftoff pending issuance. Demo mode remains available via `DEMO_MODE=true`. · Prepared 2026-12-17 · Supersedes plan-only notes in `safon-revenue-dashboard-plan.md`
 > All money: USD. All dates: **UTC** (labelled in UI). Estimates and payable figures are **never summed together**.
 
 ## 1. Problem
@@ -63,7 +63,7 @@ Reference patterns: Stripe, Linear, Baremetrics, Bloomberg terminals. Banned: pu
 ## 5. Phases
 
 - [x] **v1 — LevelPlay only + demo mode.** Monorepo, shared contract, DB schema, Hono API with connector interface + deterministic demo data (no credentials needed to run), React web dashboard, Expo mobile summary. *This build.*
-- [ ] **v2 — Payable truth.** Meta (System User OAuth), Unity Ads, InMobi connectors live; estimated-vs-payable per network; settled-day gap alerts; pg-boss daily schedule in prod.
+- [x] **v2 (partial, live 2026-12-18) — Payable truth.** LevelPlay Reporting API v1 (header auth; date,adNetwork,adFormat breakdowns; appRequests rejected with adNetwork) and Meta Reporting API v2 (adnetworkanalytics, placement_name formats, omitted_results = THRESHOLD_SUPPRESSED) syncing into Postgres (host port 5433; 5432 clashes with native PostgreSQL) via rolling 14-day UPSERT; pg-boss daily 06:00 UTC armed. Unity Ads awaiting API key; InMobi session generation fails server-side (AUTH0_OBTAIN_TOKEN_FAILED) — verify entered key is the Reporting API Key from Account Settings, API Key tab. Settled-day alerts still to phase in.
 - [ ] **v3 — Liftoff + spend.** Liftoff when Reporting API Key issues; optional Google Ads/GA4 spend-vs-revenue (ROAS) tab. ironSource Ads row → `SUNSET` from 2027-01-01.
 
 ## 6. Credentials (from original plan, unchanged)

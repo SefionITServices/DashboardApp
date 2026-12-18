@@ -19,14 +19,14 @@ app.use("/api/*", async (c, next) => {
 
 app.get("/health", (c) => c.json({ ok: true, demo: env.DEMO_MODE, time: new Date().toISOString() }));
 
-app.get("/api/dashboard", (c) => {
+app.get("/api/dashboard", async (c) => {
   const parsed = dashboardQuerySchema.safeParse({ range: c.req.query("range") ?? undefined });
   if (!parsed.success) return c.json({ error: "invalid range", expected: ["7d", "14d", "30d", "mtd"] }, 400);
-  return c.json(getDashboard(parsed.data.range));
+  return c.json(await getDashboard(parsed.data.range));
 });
 
-app.get("/api/sync/status", (c) => {
-  const dash = getDashboard("7d");
+app.get("/api/sync/status", async (c) => {
+  const dash = await getDashboard("7d");
   return c.json({ demo: env.DEMO_MODE, sources: dash.sync, generatedAt: dash.generatedAt });
 });
 
