@@ -1,0 +1,12 @@
+{
+  "expo": {
+    "name": "Safon Ads",
+    "slug": "safon-ads-dashboard",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "scheme": "safonads",
+    "userInterfaceStyle": "light",
+    "ios": { "bundleIdentifier": "com.safon.adsdashboard" },
+    "android": { "package": "com.safon.adsdashboard" }
+  }
+}

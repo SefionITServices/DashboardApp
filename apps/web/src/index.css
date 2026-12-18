@@ -1,0 +1,33 @@
+@import "tailwindcss";
+
+@theme {
+  --color-paper: #fafaf9;
+  --color-ink: #18181b;
+  --color-ink-muted: #57534e;
+  --color-ink-faint: #a8a29e;
+  --color-hairline: #e7e5e4;
+  --color-payable: #047857;
+  --color-estimate: #64748b;
+  --color-bad: #b91c1c;
+  --color-warn: #b45309;
+  --font-sans: Inter, ui-sans-system, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+body {
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Every figure aligns decimal-to-decimal */
+.tnum {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
+
+/* Recharts focus ring off — keyboard users get the table, chart is a visual aid */
+.recharts-wrapper:focus,
+.recharts-surface:focus {
+  outline: none;
+}

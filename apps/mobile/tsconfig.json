@@ -1,0 +1,12 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "jsx": "react-native",
+    "lib": ["ES2022", "DOM"],
+    "types": ["react-native"],
+    "noEmit": true,
+    "declaration": false,
+    "moduleResolution": "bundler"
+  },
+  "include": ["App.tsx", "index.ts"]
+}

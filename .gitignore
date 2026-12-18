@@ -1,0 +1,8 @@
+node_modules/
+dist/
+dist-export/
+.expo/
+.env
+.env.local
+*.log
+.DS_Store
