@@ -47,7 +47,10 @@ authRoutes.post("/register", async (c) => {
 authRoutes.post("/login", async (c) => {
   const db = getDb();
   if (!db) return c.json({ error: "database_not_configured" }, 503);
-  const parsed = credentialsSchema.safeParse(await c.req.json().catch(() => null));
+  // Login accepts any password length (min-length is enforced when a password
+  // is SET via register/change — existing short passwords must still verify).
+  const loginSchema = z.object({ email: z.string().email(), password: z.string().min(1).max(200) });
+  const parsed = loginSchema.safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) return c.json({ error: "invalid_input" }, 400);
   const [found] = await db.select().from(schema.users).where(eq(schema.users.email, parsed.data.email.toLowerCase()));
   if (!found || found.disabled || !verifyPassword(parsed.data.password, found.passwordHash)) {
