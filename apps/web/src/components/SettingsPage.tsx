@@ -10,6 +10,8 @@ const TEST_ID_BY_ENV: Record<string, string> = {
   UNITY_API_KEY: "unity_ads",
   INMOBI_API_KEY: "inmobi",
   LIFTOFF_REPORTING_API_KEY: "liftoff",
+  GOOGLE_ADS_CUSTOMER_ID: "google_ads",
+  GA4_PROPERTY_ID: "ga4",
 };
 
 export type SettingsTab = "keys" | "users" | "security";

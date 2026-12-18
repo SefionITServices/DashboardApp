@@ -44,7 +44,7 @@ export const metaConnector: NetworkConnector = {
       const k = `${date}|${format}`;
       let row = grouped.get(k);
       if (!row) {
-        row = { date, networkId: "meta", format, payableRevenue: null, impressions: null, requests: null, clicks: null };
+        row = { date, appId: env.APP_ID, networkId: "meta", format, payableRevenue: null, impressions: null, requests: null, clicks: null, filledRequests: null, showRatePct: null };
         grouped.set(k, row);
       }
       return row;
@@ -62,7 +62,7 @@ export const metaConnector: NetworkConnector = {
       let pageUrl: string | null = null;
       {
         const url = new URL(`https://graph.facebook.com/v21.0/${env.META_PROPERTY_ID}/adnetworkanalytics`);
-        url.searchParams.set("metrics", JSON.stringify(["fb_ad_network_revenue", "fb_ad_network_imp", "fb_ad_network_request", "fb_ad_network_click"]));
+        url.searchParams.set("metrics", JSON.stringify(["fb_ad_network_revenue", "fb_ad_network_imp", "fb_ad_network_request", "fb_ad_network_click", "fb_ad_network_filled_request", "fb_ad_network_show_rate"]));
         url.searchParams.set("breakdowns", JSON.stringify(["placement_name"]));
         url.searchParams.set("aggregation_period", "day");
         url.searchParams.set("since", cursor);
@@ -96,6 +96,11 @@ export const metaConnector: NetworkConnector = {
             case "fb_ad_network_imp": row.impressions = (row.impressions ?? 0) + (v ?? 0); break;
             case "fb_ad_network_request": row.requests = (row.requests ?? 0) + (v ?? 0); break;
             case "fb_ad_network_click": row.clicks = (row.clicks ?? 0) + (v ?? 0); break;
+            case "fb_ad_network_filled_request": row.filledRequests = (row.filledRequests ?? 0) + (v ?? 0); break;
+            case "fb_ad_network_show_rate":
+              // Reported as a fraction (0-1) or percent depending on endpoint version — normalize to percent.
+              if (v !== null) row.showRatePct = v <= 1 ? v * 100 : v;
+              break;
           }
         }
         for (const e of omitted) {

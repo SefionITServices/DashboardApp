@@ -22,6 +22,7 @@ export const dailyMetrics = pgTable(
   {
     id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
     date: date("date", { mode: "string" }).notNull(), // UTC day
+    appId: text("app_id").notNull().default("safon"), // safon | future games
     networkId: text("network_id").notNull(), // meta | unity_ads | inmobi | liftoff | ironsource_ads
     format: text("format").notNull(), // banner | interstitial | rewarded | native
 
@@ -33,12 +34,33 @@ export const dailyMetrics = pgTable(
     // --- Ledger B: network-dashboard payable truth ---
     payableRevenue: numeric("payable_revenue", { precision: 14, scale: 6 }),
     payableImpressions: integer("payable_impressions"),
+    payableRequests: integer("payable_requests"),
     payableClicks: integer("payable_clicks"),
+    filledRequests: integer("filled_requests"),
+    showRate: numeric("show_rate", { precision: 10, scale: 4 }), // percent 0-100 as reported/derived
     payableState: text("payable_state").notNull().default("OK"),
 
     sourceUpdatedAt: timestamp("source_updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [uniqueIndex("daily_metrics_unique").on(t.date, t.networkId, t.format)],
+  (t) => [uniqueIndex("daily_metrics_unique").on(t.date, t.appId, t.networkId, t.format)],
+);
+
+/** Spend side (Google Ads / GA4), one row per UTC day per source. Cost is NUMERIC money. */
+export const spendDaily = pgTable(
+  "spend_daily",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    date: date("date", { mode: "string" }).notNull(),
+    appId: text("app_id").notNull().default("safon"),
+    source: text("source").notNull(), // google_ads | ga4
+    cost: numeric("cost", { precision: 14, scale: 6 }),
+    impressions: integer("impressions"),
+    clicks: integer("clicks"),
+    conversions: integer("conversions"),
+    users: integer("users"),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("spend_daily_unique").on(t.date, t.appId, t.source)],
 );
 
 export const syncRuns = pgTable("sync_runs", {

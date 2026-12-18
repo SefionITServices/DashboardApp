@@ -39,6 +39,14 @@ const envSchema = z.object({
   INMOBI_ACCOUNT_ID: z.string().default("5c4adf5ead674641a370a68f436cef17"),
   INMOBI_USERNAME: z.string().optional(),
   LIFTOFF_REPORTING_API_KEY: z.string().optional(),
+  APP_ID: z.string().default("safon"),
+  LEVELPLAY_APP_KEY: z.string().default("2a40dbb35"),
+  GOOGLE_CLIENT_ID: z.string().optional(),
+  GOOGLE_CLIENT_SECRET: z.string().optional(),
+  GOOGLE_REFRESH_TOKEN: z.string().optional(),
+  GOOGLE_ADS_CUSTOMER_ID: z.string().optional(),
+  GOOGLE_ADS_DEVELOPER_TOKEN: z.string().optional(),
+  GA4_PROPERTY_ID: z.string().optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;
@@ -83,6 +91,12 @@ export const CREDENTIAL_FIELDS: CredentialFieldDef[] = [
   { key: "INMOBI_API_KEY", envName: "INMOBI_API_KEY", label: "InMobi Reporting API Key", hint: "InMobi My Account → Account Settings → API Key tab" },
   { key: "INMOBI_USERNAME", envName: "INMOBI_USERNAME", label: "InMobi Username (email)", hint: "Account email used for session generation" },
   { key: "LIFTOFF_REPORTING_API_KEY", envName: "LIFTOFF_REPORTING_API_KEY", label: "Liftoff Reporting API Key", hint: "Issued by Liftoff publisher support (pending)" },
+  { key: "GOOGLE_ADS_CUSTOMER_ID", envName: "GOOGLE_ADS_CUSTOMER_ID", label: "Google Ads Customer ID", hint: "10-digit Ads customer id (digits only)" },
+  { key: "GOOGLE_ADS_DEVELOPER_TOKEN", envName: "GOOGLE_ADS_DEVELOPER_TOKEN", label: "Google Ads Developer Token", hint: "Ads API Center → developer token (approval required for live data)" },
+  { key: "GOOGLE_CLIENT_ID", envName: "GOOGLE_CLIENT_ID", label: "Google OAuth Client ID", hint: "Google Cloud Console → APIs & Services → Credentials (OAuth client)" },
+  { key: "GOOGLE_CLIENT_SECRET", envName: "GOOGLE_CLIENT_SECRET", label: "Google OAuth Client Secret", hint: "Same OAuth client as above" },
+  { key: "GOOGLE_REFRESH_TOKEN", envName: "GOOGLE_REFRESH_TOKEN", label: "Google Refresh Token", hint: "Mint via OAuth consent (adwords + analytics.readonly scopes)" },
+  { key: "GA4_PROPERTY_ID", envName: "GA4_PROPERTY_ID", label: "GA4 Property ID", hint: "GA4 → Admin → Property details → Property ID (numbers only)" },
 ];
 
 /** Status view for the Settings UI — present/length only, NEVER values. */

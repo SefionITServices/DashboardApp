@@ -2,6 +2,7 @@ import type { AdFormat, DataState, NetworkId } from "@safon/shared";
 
 export interface ConnectorRow {
   date: string; // YYYY-MM-DD UTC
+  appId?: string;
   networkId: NetworkId;
   format: AdFormat;
   estimateRevenue?: number | null;
@@ -9,6 +10,8 @@ export interface ConnectorRow {
   impressions?: number | null;
   requests?: number | null;
   clicks?: number | null;
+  filledRequests?: number | null;
+  showRatePct?: number | null;
   state?: DataState;
 }
 

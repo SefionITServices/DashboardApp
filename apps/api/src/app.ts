@@ -29,13 +29,23 @@ app.use("/api/sync/*", requireAuth);
 app.use("/api/settings/*", requireAuth);
 
 app.get("/api/dashboard", async (c) => {
-  const parsed = dashboardQuerySchema.safeParse({ range: c.req.query("range") ?? undefined });
-  if (!parsed.success) return c.json({ error: "invalid range", expected: ["7d", "14d", "30d", "mtd"] }, 400);
-  return c.json(await getDashboard(parsed.data.range));
+  const parsed = dashboardQuerySchema.safeParse({
+    range: c.req.query("range") ?? undefined,
+    from: c.req.query("from") ?? undefined,
+    to: c.req.query("to") ?? undefined,
+    app: c.req.query("app") ?? undefined,
+  });
+  if (!parsed.success) return c.json({ error: "invalid_query", expected: "range=7d|14d|30d|mtd or from=YYYY-MM-DD&to=YYYY-MM-DD, optional app=<id>|all" }, 400);
+  const { from, to } = parsed.data;
+  if (from && to) {
+    const span = Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
+    if (span < 0 || span > 92) return c.json({ error: "invalid_window", detail: "from must be <= to and span at most 92 days" }, 400);
+  }
+  return c.json(await getDashboard({ range: parsed.data.range, from, to, app: parsed.data.app }));
 });
 
 app.get("/api/sync/status", async (c) => {
-  const dash = await getDashboard("7d");
+  const dash = await getDashboard({ range: "7d" });
   return c.json({ demo: env.DEMO_MODE, sources: dash.sync, generatedAt: dash.generatedAt });
 });
 

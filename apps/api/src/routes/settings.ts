@@ -6,6 +6,7 @@ import { levelPlayConnector } from "../connectors/levelplay.js";
 import { inmobiConnector, liftoffConnector, metaConnector, unityConnector } from "../connectors/payable.js";
 import { resetInMobiSession } from "../connectors/payable.js";
 import { resetLevelPlayAuthCache } from "../connectors/levelplay.js";
+import { fetchGa4Daily, fetchGoogleAdsDaily, resetGoogleTokenCache } from "../connectors/spend.js";
 import { CredentialMissingError } from "../connectors/types.js";
 import { runSync } from "../services/sync.js";
 import { addDaysUtc, utcToday } from "@safon/shared";
@@ -18,6 +19,8 @@ const TESTABLE: Record<string, { label: string; run: (from: string, to: string) 
   unity_ads: { label: "Unity Ads", run: (from, to) => unityConnector.fetchDaily({ from, to }) },
   inmobi: { label: "InMobi", run: (from, to) => inmobiConnector.fetchDaily({ from, to }) },
   liftoff: { label: "Liftoff", run: (from, to) => liftoffConnector.fetchDaily({ from, to }) },
+  google_ads: { label: "Google Ads (spend)", run: (from, to) => fetchGoogleAdsDaily({ from, to }) },
+  ga4: { label: "GA4 (users)", run: (from, to) => fetchGa4Daily({ from, to }) },
 };
 
 settingsRoutes.get("/credentials", requireAuth, requireAdmin, (c) => {
@@ -44,6 +47,7 @@ settingsRoutes.post("/credentials", requireAuth, requireAdmin, async (c) => {
   // Drop cached auth tokens/sessions so new credentials take effect immediately.
   resetLevelPlayAuthCache();
   resetInMobiSession();
+  resetGoogleTokenCache();
   return c.json({ ok: true, credentials: credentialStatus() });
 });
 

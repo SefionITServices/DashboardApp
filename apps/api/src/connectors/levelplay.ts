@@ -91,6 +91,7 @@ export const levelPlayConnector: NetworkConnector = {
       url.searchParams.set("breakdowns", "date,adNetwork,adFormat");
       url.searchParams.set("page", String(page));
       url.searchParams.set("resultsPerPage", String(resultsPerPage));
+      if (env.LEVELPLAY_APP_KEY) url.searchParams.set("appKey", env.LEVELPLAY_APP_KEY);
       const body = await fetchJsonRetry(url.toString(), { headers: { authorization: `Bearer ${token}` } });
       const pageRows = asRows(body);
       for (const r of pageRows) {
@@ -100,6 +101,7 @@ export const levelPlayConnector: NetworkConnector = {
         if (!networkId || !format || !date) continue;
         rows.push({
           date: date.slice(0, 10),
+          appId: env.APP_ID,
           networkId,
           format,
           estimateRevenue: num(r.revenue),

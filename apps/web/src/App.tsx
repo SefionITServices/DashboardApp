@@ -1,12 +1,16 @@
 import { useEffect, useState, useTransition } from "react";
-import { AlertTriangle, BarChart3, LogOut, RefreshCw, Settings2 } from "lucide-react";
+import { AlertTriangle, BarChart3, Download, LogOut, RefreshCw, Settings2 } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
-import { RANGES, fmtNum, fmtPct, fmtUsd, type RangeKey } from "@safon/shared";
+import { ALL_APPS, APP_CATALOG, RANGES, fmtNum, fmtPct, fmtSignedPct, fmtUsd, type RangeKey } from "@safon/shared";
 import { tokens } from "@safon/shared/tokens";
 import { UNAUTHORIZED_EVENT, useDashboard, useLogout, useMe } from "./api";
 import { GapChart } from "./components/GapChart";
 import { ReconTable, varianceTone } from "./components/ReconTable";
+import { AlertBanner } from "./components/AlertBanner";
 import { DailyTable } from "./components/DailyTable";
+import { PerformanceTable } from "./components/PerformanceTable";
+import { SpendCard } from "./components/SpendCard";
+import { exportDailyCsv, exportReconciliationCsv } from "./exportCsv";
 import { LoginPage } from "./components/LoginPage";
 import { SettingsPage, type SettingsTab } from "./components/SettingsPage";
 
@@ -24,9 +28,23 @@ function settingsTabFromHash(): SettingsTab {
 
 function RevenueDashboard() {
   const [range, setRange] = useState<RangeKey>("14d");
+  const [appFilter, setAppFilter] = useState<string>(ALL_APPS);
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const [customFrom, setCustomFrom] = useState(() => new Date(Date.now() - 13 * 86_400_000).toISOString().slice(0, 10));
+  const [customTo, setCustomTo] = useState(todayIso);
+  const [appliedCustom, setAppliedCustom] = useState(false);
   const [, startTransition] = useTransition();
-  const { data, isLoading, isFetching, isError, refetch } = useDashboard(range);
-  const pickRange = (r: RangeKey) => startTransition(() => setRange(r));
+  const { data, isLoading, isFetching, isError, refetch } = useDashboard({
+    range,
+    from: appliedCustom ? customFrom : undefined,
+    to: appliedCustom ? customTo : undefined,
+    app: appFilter,
+  });
+  const pickRange = (r: RangeKey) => startTransition(() => { setRange(r); setAppliedCustom(false); });
+  const cmpPct = (curr: number | null | undefined, prev: number | null | undefined): string => {
+    if (curr === null || curr === undefined || prev === null || prev === undefined || prev === 0) return "";
+    return ` · vs prev ${fmtSignedPct(((curr - prev) / Math.abs(prev)) * 100)}`;
+  };
 
   return (
     <>
@@ -47,6 +65,36 @@ function RevenueDashboard() {
             </button>
           ))}
         </div>
+        <select
+          aria-label="App filter" value={appFilter} onChange={(e) => startTransition(() => setAppFilter(e.target.value))}
+          className="tnum rounded-full bg-white px-3 py-1.5 text-[13px] font-medium text-ink ring-1 ring-hairline"
+        >
+          <option value={ALL_APPS}>All apps</option>
+          {APP_CATALOG.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+        </select>
+        <span className="inline-flex flex-wrap items-center gap-1.5">
+          <label className="text-[12px] text-ink-muted" htmlFor="custom-from">From</label>
+          <input
+            id="custom-from" type="date" value={customFrom} max={customTo}
+            onChange={(e) => setCustomFrom(e.target.value)}
+            className="tnum rounded-full bg-white px-2.5 py-1 text-[12px] ring-1 ring-hairline"
+          />
+          <label className="text-[12px] text-ink-muted" htmlFor="custom-to">To</label>
+          <input
+            id="custom-to" type="date" value={customTo} min={customFrom}
+            onChange={(e) => setCustomTo(e.target.value)}
+            className="tnum rounded-full bg-white px-2.5 py-1 text-[12px] ring-1 ring-hairline"
+          />
+          <button
+            type="button" onClick={() => startTransition(() => setAppliedCustom(true))}
+            className={`rounded-full px-3 py-1 text-[12px] font-medium ring-1 ${appliedCustom ? "bg-ink text-white ring-ink" : "text-ink ring-hairline hover:bg-stone-100"}`}
+          >
+            Apply{appliedCustom ? " ✓" : ""}
+          </button>
+          {appliedCustom && (
+            <button type="button" onClick={() => pickRange("14d")} className="text-[12px] font-medium text-ink-muted underline">Reset</button>
+          )}
+        </span>
         <span className="text-[12px] text-ink-muted">
           All dates <strong className="font-semibold text-ink">UTC</strong>
           {data && <> · {data.fromDate} → {data.toDate}</>}
@@ -66,6 +114,18 @@ function RevenueDashboard() {
         >
           <RefreshCw size={13} className={isFetching ? "animate-spin" : undefined} /> Refresh
         </button>
+        <button
+          type="button" disabled={!data} onClick={() => data && exportDailyCsv(data)}
+          className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[12px] font-medium text-ink ring-1 ring-hairline transition hover:bg-stone-100 disabled:opacity-50"
+        >
+          <Download size={13} /> Daily CSV
+        </button>
+        <button
+          type="button" disabled={!data} onClick={() => data && exportReconciliationCsv(data)}
+          className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[12px] font-medium text-ink ring-1 ring-hairline transition hover:bg-stone-100 disabled:opacity-50"
+        >
+          <Download size={13} /> Reconciliation CSV
+        </button>
         {isFetching && !isLoading && <span className="text-[12px] text-ink-faint">Updating…</span>}
       </div>
 
@@ -79,16 +139,19 @@ function RevenueDashboard() {
 
       {data && (
         <main className="mt-5 space-y-4">
+          <AlertBanner alerts={data.alerts} />
           <section aria-label="Headline reconciliation" className="grid grid-cols-2 border border-hairline bg-white lg:grid-cols-4" style={{ borderRadius: tokens.radius.lg }}>
             <div className="border-b border-r border-hairline px-5 py-4 lg:border-b-0">
               <p className="text-[11px] font-semibold uppercase tracking-wide text-payable">Payable truth</p>
               <p className="tnum mt-1 text-[26px] font-semibold leading-none">{fmtUsd(data.summary.payableMatched)}</p>
               <p className="mt-1.5 text-[12px] text-ink-muted">What networks will actually pay · matched networks</p>
+              {data.comparison && <p className="tnum mt-0.5 text-[11px] text-ink-faint">vs prev period{cmpPct(data.summary.payableMatched, data.comparison.payableMatched)}</p>}
             </div>
             <div className="border-b border-hairline px-5 py-4 lg:border-b-0 lg:border-r">
               <p className="text-[11px] font-semibold uppercase tracking-wide text-estimate">LevelPlay estimate</p>
               <p className="tnum mt-1 text-[26px] font-semibold leading-none text-estimate">{fmtUsd(data.summary.estimateMatched)}</p>
               <p className="mt-1.5 text-[12px] text-ink-muted">Same matched subset, mediation estimate</p>
+              {data.comparison && <p className="tnum mt-0.5 text-[11px] text-ink-faint">vs prev period{cmpPct(data.summary.estimateMatched, data.comparison.estimateMatched)}</p>}
             </div>
             <div className="border-r border-hairline px-5 py-4">
               <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-faint">Reconciliation delta</p>
@@ -102,8 +165,11 @@ function RevenueDashboard() {
               <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-faint">Estimate-only</p>
               <p className="tnum mt-1 text-[26px] font-semibold leading-none">{fmtUsd(data.summary.estimateOnlyUnreconciled)}</p>
               <p className="mt-1.5 text-[12px] text-ink-muted">No payable counterpart yet (Liftoff pending, sunset) · {fmtNum(data.summary.totalImpressions)} impressions</p>
+              {data.comparison && <p className="tnum mt-0.5 text-[11px] text-ink-faint">total est. vs prev{cmpPct(data.summary.estimateMatched + data.summary.estimateOnlyUnreconciled, data.comparison.estimateTotal)}</p>}
             </div>
           </section>
+
+          <SpendCard spend={data.spend} payableMatched={data.summary.payableMatched} />
 
           <GapChart data={data} />
 
@@ -128,6 +194,8 @@ function RevenueDashboard() {
               </ul>
             </aside>
           </div>
+
+          <PerformanceTable data={data} />
 
           <footer className="pt-2 text-[12px] leading-relaxed text-ink-muted">
             <p>

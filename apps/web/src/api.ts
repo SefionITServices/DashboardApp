@@ -24,10 +24,23 @@ async function json<T>(path: string, init?: RequestInit): Promise<T> {
 
 /* ---------- Dashboard ---------- */
 
-export function useDashboard(range: RangeKey) {
+export interface DashboardQueryInput {
+  range?: RangeKey;
+  from?: string;
+  to?: string;
+  app?: string;
+}
+
+export function useDashboard(q: DashboardQueryInput) {
+  const params = new URLSearchParams();
+  if (q.range) params.set("range", q.range);
+  if (q.from) params.set("from", q.from);
+  if (q.to) params.set("to", q.to);
+  if (q.app) params.set("app", q.app);
+  const qs = params.toString();
   return useQuery({
-    queryKey: ["dashboard", range],
-    queryFn: () => json<DashboardResponse>(`/api/dashboard?range=${range}`),
+    queryKey: ["dashboard", q],
+    queryFn: () => json<DashboardResponse>(`/api/dashboard${qs ? `?${qs}` : ""}`),
     staleTime: 60_000,
     placeholderData: (prev) => prev,
   });

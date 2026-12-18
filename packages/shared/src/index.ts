@@ -39,9 +39,15 @@ export const FORMAT_LABEL: Record<AdFormat, string> = {
   native: "Native",
 };
 
+/** App dimension — one portfolio row per app, filterable in UI/API. Safon is today's only app; add rows here as games are onboarded. */
+export const APP_CATALOG: { id: string; name: string }[] = [{ id: "safon", name: "Safon" }];
+export const DEFAULT_APP_ID = "safon";
+export const ALL_APPS = "all";
+
 /** One network × format × UTC day. Either ledger may be null (unknown ≠ 0). */
 export interface DailyMetric {
   date: string; // YYYY-MM-DD (UTC)
+  appId?: string; // defaults to DEFAULT_APP_ID for legacy/demo rows
   networkId: NetworkId;
   format: AdFormat;
   /** LevelPlay mediation estimate, USD. Null if not yet synced. */
@@ -51,6 +57,10 @@ export interface DailyMetric {
   impressions: number | null;
   requests: number | null;
   clicks: number | null;
+  /** Filled requests (payable-side, e.g. Meta fb_ad_network_filled_request). */
+  filledRequests?: number | null;
+  /** Show rate as a percentage 0–100 (reported or derived impressions/filled). */
+  showRatePct?: number | null;
   state: DataState;
   maturity: Maturity;
 }
@@ -67,11 +77,47 @@ export interface NetworkSummary {
   variancePct: number | null; // (estimate-payable)/payable*100 ; null when payable unknown/0
   impressions: number | null;
   requests: number | null;
+  clicks: number | null;
+  filledRequests: number | null;
   fillRatePct: number | null;
   showRatePct: number | null;
   payableEcpm: number | null;
   estimateEcpm: number | null;
+  /** Variance over SETTLED days only (alert-grade; null if no settled payable). */
+  settledVariancePct: number | null;
   formats: FormatSummary[];
+}
+
+export type AlertLevel = "bad" | "warn" | "info";
+export interface DashboardAlert {
+  id: string;
+  level: AlertLevel;
+  title: string;
+  detail: string;
+  networkId?: NetworkId;
+}
+
+export interface WindowSummary {
+  payableMatched: number | null;
+  estimateMatched: number;
+  estimateTotal: number;
+  varianceAbs: number | null;
+  variancePct: number | null;
+}
+
+export interface SpendSummary {
+  configured: boolean;
+  /** Total ad spend (USD) over the window; null when not configured/available. */
+  totalCost: number | null;
+  impressions: number | null;
+  clicks: number | null;
+  /** Conversions/installs when available (Google Ads), else null. */
+  conversions: number | null;
+  /** GA4 total users when connected, else null. */
+  users: number | null;
+  /** Payable revenue ÷ spend; null when either side is unknown. */
+  roas: number | null;
+  note?: string;
 }
 
 export interface FormatSummary {
@@ -92,11 +138,17 @@ export interface SyncSource {
 
 export interface DashboardResponse {
   range: RangeKey;
+  custom?: boolean;
+  appId: string; // "all" or a specific app id
   fromDate: string;
   toDate: string;
   timezone: "UTC";
   generatedAt: string;
   demo: boolean;
+  alerts: DashboardAlert[];
+  /** Previous equal-length window for period comparison (null when unavailable). */
+  comparison: (WindowSummary & { fromDate: string; toDate: string }) | null;
+  spend: SpendSummary;
   /** Payable truth over matched networks only. */
   summary: {
     payableMatched: number | null;
@@ -121,8 +173,12 @@ export interface DashboardResponse {
   sync: SyncSource[];
 }
 
+const dateRe = /^\d{4}-\d{2}-\d{2}$/;
 export const dashboardQuerySchema = z.object({
-  range: z.enum(RANGES).default("14d"),
+  range: z.enum(RANGES).optional(),
+  from: z.string().regex(dateRe).optional(),
+  to: z.string().regex(dateRe).optional(),
+  app: z.string().min(1).max(64).optional(),
 });
 
 /* ---------- KPI math (pure, shared everywhere — web/mobile must agree) ---------- */
@@ -177,3 +233,24 @@ export function rangeBounds(range: RangeKey, today = utcToday()): { from: string
   const days = range === "7d" ? 6 : range === "14d" ? 13 : 29;
   return { from: addDaysUtc(today, -days), to: today };
 }
+
+/** Resolve preset or custom (from/to) window. Custom spans are capped at 92 days in the API layer. */
+export function resolveWindow(
+  range: RangeKey | undefined,
+  from: string | undefined,
+  to: string | undefined,
+  today = utcToday(),
+): { from: string; to: string; range: RangeKey; custom: boolean } {
+  if (from && to && from <= to) return { from, to, range: range ?? "14d", custom: true };
+  const r = range ?? "14d";
+  return { ...rangeBounds(r, today), range: r, custom: false };
+}
+
+/** Equal-length window immediately before [from,to] for period comparison. */
+export function previousWindow(from: string, to: string): { from: string; to: string } {
+  const spanDays = Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
+  return { from: addDaysUtc(from, -(spanDays + 1)), to: addDaysUtc(from, -1) };
+}
+
+export const fmtSignedPct = (v: number | null | undefined, digits = 1): string =>
+  v === null || v === undefined ? "—" : `${v > 0 ? "+" : ""}${v.toFixed(digits)}%`;
