@@ -5,6 +5,5 @@ import { startScheduler } from "./services/sync.js";
 
 void startScheduler();
 
-if (!env.API_TOKEN) console.warn("[api] API_TOKEN not set — /api/* is open (local/demo only). Set it before any shared deployment.");
-console.log(`[api] Safon Ads API on :${env.PORT} (demo=${env.DEMO_MODE})`);
+console.log(`[api] Safon Ads API on :${env.PORT} (demo=${env.DEMO_MODE}) — /api/* requires login (JWT cookie/bearer)`);
 serve({ fetch: app.fetch, port: env.PORT });

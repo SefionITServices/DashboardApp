@@ -141,6 +141,10 @@ export const unityConnector: NetworkConnector = {
 
 let inmobiSession: { id: string; expiresAt: number } | null = null;
 
+export function resetInMobiSession(): void {
+  inmobiSession = null;
+}
+
 /** InMobi sessions last 8h (docs): cache 7h, then regenerate. */
 async function inmobiSessionId(): Promise<string> {
   if (inmobiSession && inmobiSession.expiresAt > Date.now() + 60_000) return inmobiSession.id;

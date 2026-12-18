@@ -1,26 +1,34 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
 
-// Load apps/api/.env (values are never logged). Real environment variables win.
-try {
+/** Where credentials live. Local dev: apps/api/.env. Docker/VPS: CREDENTIALS_PATH (a mounted volume file). */
+export function credentialsPath(): string {
+  if (process.env.CREDENTIALS_PATH) return process.env.CREDENTIALS_PATH;
   const here = dirname(fileURLToPath(import.meta.url));
-  for (const candidate of [join(here, "..", ".env"), join(process.cwd(), ".env")]) {
-    if (existsSync(candidate)) {
-      process.loadEnvFile(candidate);
-      break;
-    }
-  }
+  const local = join(here, "..", ".env");
+  if (existsSync(local)) return local;
+  const cwdLocal = join(process.cwd(), ".env");
+  return existsSync(cwdLocal) ? cwdLocal : local;
+}
+
+// Load credentials into process.env (values are never logged). Real env vars win.
+try {
+  const p = credentialsPath();
+  if (existsSync(p)) process.loadEnvFile(p);
 } catch {
-  // No .env file (e.g. hosted env) — process.env alone is fine.
+  // No credentials file yet (fresh VPS) — defaults + Settings UI will populate it.
 }
 
 const envSchema = z.object({
   PORT: z.coerce.number().int().positive().default(3001),
+  NODE_ENV: z.string().default("development"),
   DEMO_MODE: z.enum(["true", "false"]).default("true").transform((v) => v === "true"),
   DATABASE_URL: z.string().optional(),
   API_TOKEN: z.string().optional(),
+  AUTH_SECRET: z.string().optional(),
+  COOKIE_SECURE: z.enum(["true", "false"]).default("false").transform((v) => v === "true"),
   LEVELPLAY_SECRET_KEY: z.string().optional(),
   LEVELPLAY_REFRESH_TOKEN: z.string().optional(),
   META_SYSTEM_USER_TOKEN: z.string().optional(),
@@ -34,4 +42,88 @@ const envSchema = z.object({
 });
 
 export type Env = z.infer<typeof envSchema>;
+
+/** Mutable singleton: Settings saves hot-reload by re-parsing (see reloadCredentials). */
 export const env: Env = envSchema.parse(process.env);
+
+if (!env.AUTH_SECRET) {
+  console.warn("[api] AUTH_SECRET not set — using an ephemeral dev secret (all sessions die on restart). Set AUTH_SECRET in production!");
+}
+
+export function authSecret(): string {
+  if (env.AUTH_SECRET) return env.AUTH_SECRET;
+  ephemeralSecret ??= crypto.randomUUID() + crypto.randomUUID();
+  return ephemeralSecret;
+}
+let ephemeralSecret: string | null = null;
+
+/** Re-read the credentials file and hot-apply values (used after Settings saves). */
+export function reloadCredentials(): Env {
+  try {
+    const p = credentialsPath();
+    if (existsSync(p)) process.loadEnvFile(p);
+  } catch { /* keep current env */ }
+  const fresh = envSchema.parse(process.env);
+  Object.assign(env, fresh);
+  return env;
+}
+
+export interface CredentialFieldDef {
+  key: keyof Env;
+  envName: string;
+  label: string;
+  hint: string;
+}
+
+export const CREDENTIAL_FIELDS: CredentialFieldDef[] = [
+  { key: "LEVELPLAY_SECRET_KEY", envName: "LEVELPLAY_SECRET_KEY", label: "LevelPlay Secret Key", hint: "LevelPlay console → My Account → API tab" },
+  { key: "LEVELPLAY_REFRESH_TOKEN", envName: "LEVELPLAY_REFRESH_TOKEN", label: "LevelPlay Refresh Token", hint: "Same API tab as the Secret Key" },
+  { key: "META_SYSTEM_USER_TOKEN", envName: "META_SYSTEM_USER_TOKEN", label: "Meta Access Token", hint: "Token with read_audience_network_insights permission" },
+  { key: "UNITY_API_KEY", envName: "UNITY_API_KEY", label: "Unity Ads API Key", hint: "Unity Monetization → Settings → API management → Monetization Stats API" },
+  { key: "INMOBI_API_KEY", envName: "INMOBI_API_KEY", label: "InMobi Reporting API Key", hint: "InMobi My Account → Account Settings → API Key tab" },
+  { key: "INMOBI_USERNAME", envName: "INMOBI_USERNAME", label: "InMobi Username (email)", hint: "Account email used for session generation" },
+  { key: "LIFTOFF_REPORTING_API_KEY", envName: "LIFTOFF_REPORTING_API_KEY", label: "Liftoff Reporting API Key", hint: "Issued by Liftoff publisher support (pending)" },
+];
+
+/** Status view for the Settings UI — present/length only, NEVER values. */
+export function credentialStatus(): { envName: string; label: string; hint: string; present: boolean; length: number }[] {
+  return CREDENTIAL_FIELDS.map((f) => {
+    const v = env[f.key];
+    const s = typeof v === "string" ? v : "";
+    return { envName: f.envName, label: f.label, hint: f.hint, present: s.length > 8, length: s.length };
+  });
+}
+
+/**
+ * Merge updates into the credentials file (atomic tmp+rename). Empty string
+ * clears a key; implementation details/values are never returned to clients.
+ */
+export function saveCredentials(updates: Record<string, string>): void {
+  const path = credentialsPath();
+  const current = new Map<string, string>();
+  if (existsSync(path)) {
+    for (const line of readFileSync(path, "utf8").split(/\r?\n/)) {
+      const m = line.match(/^\s*(?:#\s*)?([A-Z_]+)\s*=\s*(.*)$/);
+      if (m) current.set(m[1]!, m[2]!.trim());
+    }
+  }
+  for (const [k, v] of Object.entries(updates)) {
+    if (v === "") current.delete(k);
+    else current.set(k, v);
+  }
+  const order = ["PORT", "NODE_ENV", "DEMO_MODE", "DATABASE_URL", "AUTH_SECRET", "COOKIE_SECURE", ...CREDENTIAL_FIELDS.map((f) => f.envName), "META_PROPERTY_ID", "UNITY_ORG_ID", "INMOBI_ACCOUNT_ID", "API_TOKEN"];
+  const lines: string[] = [];
+  const written = new Set<string>();
+  for (const k of order) {
+    if (current.has(k)) {
+      lines.push(`${k}=${current.get(k)}`);
+      written.add(k);
+    }
+  }
+  for (const [k, v] of current) {
+    if (!written.has(k)) lines.push(`${k}=${v}`);
+  }
+  const tmp = `${path}.tmp`;
+  writeFileSync(tmp, `${lines.join("\n")}\n`, { encoding: "utf8", mode: 0o600 });
+  renameSync(tmp, path);
+}

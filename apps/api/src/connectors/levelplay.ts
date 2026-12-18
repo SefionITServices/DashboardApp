@@ -13,6 +13,10 @@ import type { AdFormat, NetworkId } from "@safon/shared";
  */
 let cachedToken: { token: string; expiresAt: number } | null = null;
 
+export function resetLevelPlayAuthCache(): void {
+  cachedToken = null;
+}
+
 async function bearerToken(): Promise<string> {
   if (cachedToken && cachedToken.expiresAt > Date.now() + 60_000) return cachedToken.token;
   if (!env.LEVELPLAY_SECRET_KEY || !env.LEVELPLAY_REFRESH_TOKEN) throw new CredentialMissingError("levelplay");

@@ -42,6 +42,12 @@ pnpm --filter @safon/db db:push            # or apply drizzle/0000_*.sql
 5. Daily sync (`POST /api/sync/run`, pg-boss 06:00 UTC, rolling 14-day lookback) UPSERTs into `daily_metrics`, keeping the two ledgers in separate columns. Verify each connector's field names against the network's current docs before trusting live numbers.
 6. Set `API_TOKEN` before exposing the API beyond localhost (mobile: `EXPO_PUBLIC_API_URL`).
 
+## Login, Settings & Docker deployment
+
+- **Auth**: first visit (no users) → create the admin account on the login page. Admins manage users (Users tab) and API keys; regular users view dashboards only. Passwords are scrypt-hashed; sessions are HS256 JWT cookies (mobile uses Bearer tokens). Change your password under Settings.
+- **Settings & API keys** (admin): paste/rotate each network's key, Test the connection, or Run sync now. Keys are stored only in the server's `.env` (`CREDENTIALS_PATH` in Docker) and never returned to the browser.
+- **VPS deployment**: see [`DEPLOY.md`](./DEPLOY.md) — fill the root `.env`, run `./deploy.sh`. Web (nginx), API and Postgres come up together; only the web port is published.
+
 ## Verified
 
 TypeScript strict passes in all 5 packages · web production build passes · Expo Android bundle exports (633 modules) · API endpoints sanity-checked (range validation, sync status, demo invariants: Liftoff payable stays `null`, Meta threshold suppression never renders as $0).

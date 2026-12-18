@@ -1,84 +1,80 @@
-import { useState, useTransition } from "react";
-import { AlertTriangle, RefreshCw } from "lucide-react";
+import { useEffect, useState, useTransition } from "react";
+import { AlertTriangle, BarChart3, LogOut, RefreshCw, Settings2, Users } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
 import { RANGES, fmtNum, fmtPct, fmtUsd, type RangeKey } from "@safon/shared";
 import { tokens } from "@safon/shared/tokens";
-import { useDashboard } from "./api";
+import { UNAUTHORIZED_EVENT, useDashboard, useLogout, useMe } from "./api";
 import { GapChart } from "./components/GapChart";
 import { ReconTable, varianceTone } from "./components/ReconTable";
+import { LoginPage } from "./components/LoginPage";
+import { SettingsPage } from "./components/SettingsPage";
+import { UsersPage } from "./components/UsersPage";
 
+type Page = "revenue" | "settings" | "users";
 const RANGE_LABEL: Record<RangeKey, string> = { "7d": "7D", "14d": "14D", "30d": "30D", mtd: "MTD" };
 
-export function App() {
+function pageFromHash(): Page {
+  const h = window.location.hash.replace("#/", "");
+  return h === "settings" || h === "users" ? h : "revenue";
+}
+
+function RevenueDashboard() {
   const [range, setRange] = useState<RangeKey>("14d");
   const [, startTransition] = useTransition();
   const { data, isLoading, isFetching, isError, refetch } = useDashboard(range);
-
   const pickRange = (r: RangeKey) => startTransition(() => setRange(r));
 
   return (
-    <div className="mx-auto min-h-screen max-w-[1240px] px-4 pb-16 pt-6 sm:px-6">
-      {/* ── Context bar ─────────────────────────────────────────────── */}
-      <header className="border-b-2 border-ink pb-4">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-ink-faint">Safon · Revenue operations</p>
-            <h1 className="mt-1 text-[26px] font-semibold leading-tight tracking-tight">Ad revenue reconciliation</h1>
-            <p className="mt-0.5 text-[13px] text-ink-muted">
-              LevelPlay mediation estimates vs network-dashboard payable truth — one page, five consoles retired.
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            {data?.demo && (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-1 text-[12px] font-medium text-warn ring-1 ring-amber-200">
-                <AlertTriangle size={13} /> Demo data — connect API keys to go live
-              </span>
-            )}
-            <span className="inline-flex items-center rounded-full px-2.5 py-1 text-[12px] font-medium text-ink-muted ring-1 ring-hairline">
-              {data ? `${data.sync.filter((s) => s.state === "OK").length}/${data.sync.length} sources synced` : "— sources"}
-              {data && <span className="tnum ml-1.5 text-ink-faint">· {new Date(data.generatedAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "UTC" })} UTC</span>}
-            </span>
+    <>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-[24px] font-semibold leading-tight tracking-tight">Monetization revenue</h1>
+          <p className="mt-0.5 text-[13px] text-ink-muted">LevelPlay mediation estimates vs network-dashboard payable truth.</p>
+        </div>
+      </div>
+      <div className="mt-4 flex flex-wrap items-center gap-3">
+        <div role="tablist" aria-label="Date range" className="inline-flex overflow-hidden rounded-full ring-1 ring-hairline">
+          {RANGES.map((r) => (
             <button
-              type="button" onClick={() => void refetch()} disabled={isFetching}
-              className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[12px] font-medium text-ink ring-1 ring-hairline transition hover:bg-stone-100 disabled:opacity-50"
+              key={r} type="button" role="tab" aria-selected={range === r} onClick={() => pickRange(r)}
+              className={`px-3.5 py-1.5 text-[13px] font-medium transition ${range === r ? "bg-ink text-white" : "bg-white text-ink-muted hover:bg-stone-100"}`}
             >
-              <RefreshCw size={13} className={isFetching ? "animate-spin" : undefined} /> Refresh
+              {RANGE_LABEL[r]}
             </button>
-          </div>
+          ))}
         </div>
-
-        <div className="mt-4 flex flex-wrap items-center gap-3">
-          <div role="tablist" aria-label="Date range" className="inline-flex overflow-hidden rounded-full ring-1 ring-hairline">
-            {RANGES.map((r) => (
-              <button
-                key={r} type="button" role="tab" aria-selected={range === r} onClick={() => pickRange(r)}
-                className={`px-3.5 py-1.5 text-[13px] font-medium transition ${range === r ? "bg-ink text-white" : "bg-white text-ink-muted hover:bg-stone-100"}`}
-              >
-                {RANGE_LABEL[r]}
-              </button>
-            ))}
-          </div>
-          <span className="text-[12px] text-ink-muted">
-            All dates <strong className="font-semibold text-ink">UTC</strong>
-            {data && <> · {data.fromDate} → {data.toDate}</>}
+        <span className="text-[12px] text-ink-muted">
+          All dates <strong className="font-semibold text-ink">UTC</strong>
+          {data && <> · {data.fromDate} → {data.toDate}</>}
+        </span>
+        {data?.demo && (
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-1 text-[12px] font-medium text-warn ring-1 ring-amber-200">
+            <AlertTriangle size={13} /> Demo data
           </span>
-          {isFetching && !isLoading && <span className="text-[12px] text-ink-faint">Updating…</span>}
-        </div>
-      </header>
+        )}
+        <span className="inline-flex items-center rounded-full px-2.5 py-1 text-[12px] font-medium text-ink-muted ring-1 ring-hairline">
+          {data ? `${data.sync.filter((s) => s.state === "OK").length}/${data.sync.length} sources synced` : "— sources"}
+          {data && <span className="tnum ml-1.5 text-ink-faint">· {new Date(data.generatedAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "UTC" })} UTC</span>}
+        </span>
+        <button
+          type="button" onClick={() => void refetch()} disabled={isFetching}
+          className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[12px] font-medium text-ink ring-1 ring-hairline transition hover:bg-stone-100 disabled:opacity-50"
+        >
+          <RefreshCw size={13} className={isFetching ? "animate-spin" : undefined} /> Refresh
+        </button>
+        {isFetching && !isLoading && <span className="text-[12px] text-ink-faint">Updating…</span>}
+      </div>
 
       {isError && (
         <div className="mt-6 flex items-center justify-between border border-red-200 bg-red-50 px-4 py-3 text-[13px] text-bad" style={{ borderRadius: tokens.radius.md }}>
-          <span>Could not load the dashboard. Is the API running on <span className="tnum">:3001</span>? Start it with <code className="rounded bg-white px-1 py-0.5 ring-1 ring-red-100">pnpm --filter @safon/api dev</code></span>
+          <span>Could not load the dashboard. Is the API running? Start it with <code className="rounded bg-white px-1 py-0.5 ring-1 ring-red-100">pnpm --filter @safon/api dev</code></span>
           <button type="button" onClick={() => void refetch()} className="ml-4 shrink-0 font-medium underline">Retry</button>
         </div>
       )}
-
-      {isLoading && !data && (
-        <p className="mt-10 text-[13px] text-ink-muted">Loading reconciliation…</p>
-      )}
+      {isLoading && !data && <p className="mt-10 text-[13px] text-ink-muted">Loading reconciliation…</p>}
 
       {data && (
         <main className="mt-5 space-y-4">
-          {/* ── Dual-ledger strip ─────────────────────────────────────── */}
           <section aria-label="Headline reconciliation" className="grid grid-cols-2 border border-hairline bg-white lg:grid-cols-4" style={{ borderRadius: tokens.radius.lg }}>
             <div className="border-b border-r border-hairline px-5 py-4 lg:border-b-0">
               <p className="text-[11px] font-semibold uppercase tracking-wide text-payable">Payable truth</p>
@@ -109,8 +105,6 @@ export function App() {
 
           <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_300px]">
             <ReconTable data={data} />
-
-            {/* ── Sync health ─────────────────────────────────────────── */}
             <aside aria-label="Sync health" className="h-fit border border-hairline bg-white px-5 py-4" style={{ borderRadius: tokens.radius.lg }}>
               <h2 className="text-[13px] font-semibold tracking-wide">Sync health</h2>
               <p className="mt-0.5 text-[12px] text-ink-muted">Daily pull 06:00 UTC · 14-day rolling lookback</p>
@@ -119,7 +113,7 @@ export function App() {
                   <li key={s.networkId} className="py-2.5">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-[13px] font-medium">{s.label}</span>
-                      <span className={`h-2 w-2 rounded-full ${s.state === "OK" ? "bg-emerald-600" : s.state === "PENDING_CREDENTIALS" ? "bg-amber-500" : "bg-stone-300"}`} aria-label={s.state} />
+                      <span className={`h-2 w-2 rounded-full ${s.state === "OK" ? "bg-emerald-600" : s.state === "PENDING_CREDENTIALS" || s.state === "THRESHOLD_SUPPRESSED" ? "bg-amber-500" : "bg-stone-300"}`} aria-label={s.state} />
                     </div>
                     <p className="mt-0.5 text-[12px] leading-relaxed text-ink-muted">{s.detail}</p>
                     {s.lastSyncedAt && <p className="tnum mt-0.5 text-[11px] text-ink-faint">Last sync {s.lastSyncedAt.slice(0, 16).replace("T", " ")} UTC</p>}
@@ -138,12 +132,92 @@ export function App() {
             </p>
             <p className="mt-1 text-ink-faint">
               {data.demo
-                ? "Demo dataset (deterministic, seeded around the real 2026-12-17 Meta observation: LevelPlay estimate $15.53 since 7 Dec vs Meta payable ≈ $0). Set live credentials in apps/api/.env and DEMO_MODE=false to use real pulls."
-                : "Live data. Amounts in USD, dates in UTC."}
+                ? "Demo dataset. Set live credentials in Settings and DEMO_MODE=false to use real pulls."
+                : "Live data. Amounts in USD, dates in UTC. Manage credentials in Settings (admins only)."}
             </p>
           </footer>
         </main>
       )}
+    </>
+  );
+}
+
+export function App() {
+  const me = useMe();
+  const logout = useLogout();
+  const qc = useQueryClient();
+  const [page, setPage] = useState<Page>(() => pageFromHash());
+
+  useEffect(() => {
+    const onHash = () => setPage(pageFromHash());
+    window.addEventListener("hashchange", onHash);
+    const onUnauth = () => void qc.invalidateQueries({ queryKey: ["me"] });
+    window.addEventListener(UNAUTHORIZED_EVENT, onUnauth);
+    return () => {
+      window.removeEventListener("hashchange", onHash);
+      window.removeEventListener(UNAUTHORIZED_EVENT, onUnauth);
+    };
+  }, [qc]);
+
+  const go = (p: Page) => {
+    window.location.hash = `/${p}`;
+    setPage(p);
+  };
+
+  if (me.isLoading) {
+    return <div className="flex min-h-screen items-center justify-center text-[13px] text-ink-muted">Loading Safon…</div>;
+  }
+  if (!me.data) return <LoginPage />;
+
+  const isAdmin = me.data.role === "admin";
+  const navBtn = (active: boolean) =>
+    `inline-flex items-center gap-1.5 px-3 py-1.5 text-[13px] font-medium transition ${active ? "bg-ink text-white" : "text-ink-muted hover:bg-stone-100"}`;
+
+  return (
+    <div className="mx-auto min-h-screen max-w-[1240px] px-4 pb-16 pt-6 sm:px-6">
+      <header className="border-b-2 border-ink pb-4">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-ink-faint">Safon · Revenue operations</p>
+            <h1 className="mt-1 text-[22px] font-semibold leading-tight tracking-tight">Ad Performance Dashboard</h1>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="tnum text-[12px] text-ink-muted">
+              {me.data.email} <span className="capitalize text-ink-faint">· {me.data.role}</span>
+            </span>
+            <button
+              type="button" onClick={() => logout.mutate()} disabled={logout.isPending}
+              className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[12px] font-medium text-ink ring-1 ring-hairline transition hover:bg-stone-100 disabled:opacity-50"
+            >
+              <LogOut size={13} /> Log out
+            </button>
+          </div>
+        </div>
+        <nav aria-label="Dashboards" className="mt-4 flex flex-wrap gap-1">
+          <button type="button" onClick={() => go("revenue")} aria-current={page === "revenue"} className={navBtn(page === "revenue")} style={{ borderRadius: tokens.radius.md }}>
+            <BarChart3 size={14} /> Monetization revenue
+          </button>
+          {isAdmin && (
+            <>
+              <button type="button" onClick={() => go("settings")} aria-current={page === "settings"} className={navBtn(page === "settings")} style={{ borderRadius: tokens.radius.md }}>
+                <Settings2 size={14} /> Settings &amp; API keys
+              </button>
+              <button type="button" onClick={() => go("users")} aria-current={page === "users"} className={navBtn(page === "users")} style={{ borderRadius: tokens.radius.md }}>
+                <Users size={14} /> Users
+              </button>
+            </>
+          )}
+        </nav>
+      </header>
+
+      <div className="mt-5">
+        {page === "revenue" && <RevenueDashboard />}
+        {page === "settings" && isAdmin && <SettingsPage />}
+        {page === "users" && isAdmin && <UsersPage />}
+        {(page === "settings" || page === "users") && !isAdmin && (
+          <p className="text-[13px] text-ink-muted">This section is available to administrators only. Your role: {me.data.role}.</p>
+        )}
+      </div>
     </div>
   );
 }

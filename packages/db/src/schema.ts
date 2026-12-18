@@ -1,5 +1,16 @@
 import { pgTable, date, text, numeric, integer, timestamp, uniqueIndex, jsonb, boolean } from "drizzle-orm/pg-core";
 
+export const users = pgTable("users", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  email: text("email").notNull().unique(),
+  // Format: scrypt:<saltHex>:<hashHex> (node:crypto scrypt, never plaintext)
+  passwordHash: text("password_hash").notNull(),
+  role: text("role").notNull().default("user"), // admin | user
+  disabled: boolean("disabled").notNull().default(false),
+  lastLoginAt: timestamp("last_login_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 /**
  * Money is NUMERIC(14,6) — never float. The two ledgers live in separate
  * column groups on the same (date, network, format) row so a LevelPlay

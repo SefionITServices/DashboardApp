@@ -1,0 +1,58 @@
+# Safon Ads Dashboard — production (VPS) deployment.
+# One-click: fill the root .env (see .env.example), then run ./deploy.sh
+# Only the web port is published; Postgres and the API stay on the internal network.
+name: safon-ads-prod
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: safon
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the root .env file}
+      POSTGRES_DB: safon_ads
+    volumes:
+      - safon-prod-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U safon -d safon_ads"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    environment:
+      NODE_ENV: production
+      DEMO_MODE: "false"
+      PORT: "3001"
+      DATABASE_URL: postgres://safon:${POSTGRES_PASSWORD}@db:5432/safon_ads
+      AUTH_SECRET: ${AUTH_SECRET:?Set AUTH_SECRET in the root .env file (openssl rand -hex 32)}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      CREDENTIALS_PATH: /data/credentials.env
+    volumes:
+      # API keys entered via Settings persist here across redeploys
+      - safon-data:/data
+    depends_on:
+      db:
+        condition: service_healthy
+    expose:
+      - "3001"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3001/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    ports:
+      - "${HTTP_PORT:-80}:80"
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  safon-prod-pgdata:
+  safon-data:

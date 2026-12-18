@@ -96,6 +96,11 @@ export async function startScheduler(): Promise<void> {
     const { PgBoss } = await import("pg-boss");
     const boss = new PgBoss(env.DATABASE_URL);
     await boss.start();
+    try {
+      await boss.createQueue("sync-daily");
+    } catch {
+      // already exists — fine
+    }
     await boss.schedule("sync-daily", "0 6 * * *", undefined, { tz: "UTC" });
     await boss.work("sync-daily", async () => {
       await runSync();
