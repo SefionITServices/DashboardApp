@@ -107,7 +107,16 @@ export interface DashboardResponse {
     estimateOnlyUnreconciled: number;
     totalImpressions: number | null;
   };
-  series: { date: string; payable: number | null; estimateMatched: number; maturity: Maturity }[];
+  series: {
+    date: string;
+    /** Payable truth summed over rows where payable is known; null = none known that day. */
+    payable: number | null;
+    /** LevelPlay estimate over the matched subset only (apples-to-apples with payable). */
+    estimateMatched: number;
+    /** LevelPlay estimate over ALL networks that day (includes threshold-suppressed/pending payable). */
+    estimateTotal: number;
+    maturity: Maturity;
+  }[];
   networks: NetworkSummary[];
   sync: SyncSource[];
 }

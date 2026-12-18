@@ -22,7 +22,7 @@ export function GapChart({ data }: { data: DashboardResponse }) {
             <span className="inline-block h-[2px] w-5 bg-payable" /> Payable (network truth)
           </span>
           <span className="flex items-center gap-1.5">
-            <span className="inline-block w-5 border-t-2 border-dashed border-estimate" /> LevelPlay estimate (matched only)
+            <span className="inline-block w-5 border-t-2 border-dashed border-estimate" /> LevelPlay estimate (all networks)
           </span>
           <span className="flex items-center gap-1.5">
             <span className="inline-block h-3 w-4 bg-stone-100 ring-1 ring-hairline" /> Provisional (today + yesterday)
@@ -44,7 +44,7 @@ export function GapChart({ data }: { data: DashboardResponse }) {
             <Tooltip
               formatter={(value: unknown, name: unknown) => {
                 const n = typeof value === "number" ? value : null;
-                return [n === null ? "—" : fmtUsd(n), name === "payable" ? "Payable" : "Estimate (matched)"];
+                return [n === null ? "—" : fmtUsd(n), name === "payable" ? "Payable" : "Estimate (all networks)"];
               }}
               labelFormatter={(d: unknown) => `${shortDate(String(d ?? ""))} · UTC`}
               contentStyle={{ border: `1px solid ${tokens.color.hairlineStrong}`, borderRadius: tokens.radius.md, fontSize: 12 }}
@@ -54,13 +54,13 @@ export function GapChart({ data }: { data: DashboardResponse }) {
             )}
             <Area type="monotone" dataKey="payable" stroke={tokens.color.payable} strokeWidth={0} fill={tokens.color.payable} fillOpacity={0.07} dot={false} />
             <Line type="monotone" dataKey="payable" stroke={tokens.color.payable} strokeWidth={2} dot={false} connectNulls={false} />
-            <Line type="monotone" dataKey="estimateMatched" stroke={tokens.color.estimate} strokeWidth={1.75} strokeDasharray="5 4" dot={false} connectNulls={false} />
+            <Line type="monotone" dataKey="estimateTotal" stroke={tokens.color.estimate} strokeWidth={1.75} strokeDasharray="5 4" dot={false} connectNulls={false} />
           </ComposedChart>
         </ResponsiveContainer>
       </div>
       <p className="mt-1 text-[12px] leading-relaxed text-ink-muted">
-        The gap between the lines is the reconciliation delta. Gaps on <strong className="font-medium text-ink">settled days (T−2 and older)</strong> are
-        actionable; today and yesterday are still settling at the networks, so they are shaded provisional. The two ledgers are never added together.
+        The dashed line is the all-network LevelPlay estimate (includes networks whose payable is currently suppressed, e.g. Meta).
+        Gaps on <strong className="font-medium text-ink">settled days (T−2 and older)</strong> are actionable; today and yesterday are still settling at the networks, so they are shaded provisional. The two ledgers are never added together.
       </p>
     </section>
   );

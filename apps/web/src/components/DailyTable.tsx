@@ -16,21 +16,24 @@ const MATURITY_LABEL: Record<Maturity, string> = { SETTLED: "Settled", PROVISION
 
 /**
  * Daily revenue ledger: one row per UTC day in the selected range.
- * Payable is network truth; Estimate is the matched-network LevelPlay figure
- * (same subset, so Delta is apples-to-apples). Suppressed payable days show "—".
+ * Payable is network truth; Estimated is the all-network LevelPlay estimate
+ * (so it is never blank while mediation is running — e.g. Meta today).
+ * Delta is computed on the matched subset only (apples-to-apples) and shows
+ * "—" whenever no payable figure is known for that day.
  */
 export function DailyTable({ data }: { data: DashboardResponse }) {
   const rows = [...data.series].reverse(); // newest first
   const totalPayable = data.series.reduce<number | null>((s, r) => (r.payable === null ? s : (s ?? 0) + r.payable), null);
-  const totalEstimate = data.series.reduce((s, r) => s + r.estimateMatched, 0);
-  const totalDelta = totalPayable === null ? null : totalEstimate - totalPayable;
-  const totalPct = totalPayable === null || totalPayable === 0 ? null : ((totalEstimate - totalPayable) / totalPayable) * 100;
+  const totalEstimate = data.series.reduce((s, r) => s + r.estimateTotal, 0);
+  const totalMatched = data.series.reduce((s, r) => s + r.estimateMatched, 0);
+  const totalDelta = totalPayable === null ? null : totalMatched - totalPayable;
+  const totalPct = totalPayable === null || totalPayable === 0 ? null : ((totalMatched - totalPayable) / totalPayable) * 100;
 
   return (
     <section aria-label="Daily revenue" className="border border-hairline bg-white" style={{ borderRadius: tokens.radius.lg }}>
       <div className="flex flex-wrap items-baseline justify-between gap-2 px-5 pt-4">
         <h2 className="text-[13px] font-semibold tracking-wide text-ink">Daily revenue</h2>
-        <span className="text-[12px] text-ink-muted">Payable (network truth) vs estimate (LevelPlay, matched networks) · UTC · newest first</span>
+        <span className="text-[12px] text-ink-muted">Payable (network truth) vs estimated (LevelPlay, all networks) · UTC · newest first</span>
       </div>
       <div className="max-h-[420px] overflow-auto px-2 pb-2 pt-2">
         <table className="w-full border-collapse text-[13px]">
@@ -54,7 +57,7 @@ export function DailyTable({ data }: { data: DashboardResponse }) {
                 <tr key={r.date} className="tnum border-b border-hairline hover:bg-stone-50">
                   <td className="px-3 py-2 font-medium text-ink">{fmtDate(r.date)}</td>
                   <td className="px-3 py-2 text-right font-medium">{fmtUsd(r.payable)}</td>
-                  <td className="px-3 py-2 text-right text-estimate">{fmtUsd(r.estimateMatched)}</td>
+                  <td className="px-3 py-2 text-right text-estimate">{fmtUsd(r.estimateTotal)}</td>
                   <td className={`px-3 py-2 text-right ${deltaCls}`}>{fmtSignedUsd(delta)}</td>
                   <td className={`px-3 py-2 text-right ${deltaCls}`}>{fmtPct(pct)}</td>
                   <td className="px-3 py-2">
@@ -84,7 +87,8 @@ export function DailyTable({ data }: { data: DashboardResponse }) {
         </table>
       </div>
       <p className="border-t border-hairline px-5 py-3 text-[12px] leading-relaxed text-ink-muted">
-        “—” payable means Meta suppressed revenue at that day's volume (or no payable report exists yet) — it is never treated as $0 in the delta math.
+        Estimated includes every network's LevelPlay figure for the day (this is the same money as “Estimate-only” in the headline when payable is suppressed).
+        Delta is computed only on the matched subset (networks with known payable) so it stays apples-to-apples; when no payable is known for a day, Delta shows “—” — Meta suppression is never treated as $0.
         Only <strong className="font-medium text-ink">Settled</strong> days (T−2 and older) are final; Provisional/Live move as networks settle.
       </p>
     </section>

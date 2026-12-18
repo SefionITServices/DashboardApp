@@ -133,7 +133,12 @@ export function buildDashboard(metrics: DailyMetric[], range: RangeKey, opts: { 
     const matchedDay = day.filter((r) => r.payableRevenue !== null && networkState(r.networkId, today) === "OK");
     const payable = matchedDay.length ? matchedDay.reduce((s, r) => s + (r.payableRevenue ?? 0), 0) : null;
     return {
-      date, payable, estimateMatched: matchedDay.reduce((s, r) => s + (r.estimateRevenue ?? 0), 0),
+      date, payable,
+      estimateMatched: matchedDay.reduce((s, r) => s + (r.estimateRevenue ?? 0), 0),
+      // All-network estimate for the day — includes networks whose payable is
+      // threshold-suppressed/pending (e.g. Meta today), so the daily view is
+      // never blank just because the matched subset is empty.
+      estimateTotal: day.reduce((s, r) => s + (r.estimateRevenue ?? 0), 0),
       maturity: date >= today ? ("LIVE" as const) : date === addDaysUtc(today, -1) ? ("PROVISIONAL" as const) : ("SETTLED" as const),
     };
   });
