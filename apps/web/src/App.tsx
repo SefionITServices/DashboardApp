@@ -48,91 +48,103 @@ function RevenueDashboard() {
 
   return (
     <>
-      <div className="flex flex-wrap items-end justify-between gap-3">
+      {/* ── Page header ─────────────────────────────────────────────── */}
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-[24px] font-semibold leading-tight tracking-tight">Monetization revenue</h1>
-          <p className="mt-0.5 text-[13px] text-ink-muted">LevelPlay mediation estimates vs network-dashboard payable truth.</p>
-        </div>
-      </div>
-      <div className="mt-4 border border-hairline bg-white p-3" style={{ borderRadius: tokens.radius.lg }}>
-        <div className="flex flex-wrap items-center gap-2">
-          <div role="tablist" aria-label="Date range" className="inline-flex h-8 items-center overflow-hidden rounded-full ring-1 ring-hairline">
-            {RANGES.map((r) => (
-              <button
-                key={r} type="button" role="tab" aria-selected={range === r && !appliedCustom} onClick={() => pickRange(r)}
-                className={`h-full px-3.5 text-[13px] font-medium transition ${range === r && !appliedCustom ? "bg-ink text-white" : "bg-white text-ink-muted hover:bg-stone-100"}`}
-              >
-                {RANGE_LABEL[r]}
-              </button>
-            ))}
-          </div>
-          <span className="hidden h-6 w-px bg-hairline sm:block" aria-hidden />
-          <select
-            aria-label="App filter" value={appFilter} onChange={(e) => startTransition(() => setAppFilter(e.target.value))}
-            className="tnum h-8 rounded-full bg-white px-3 text-[13px] font-medium text-ink ring-1 ring-hairline"
-          >
-            <option value={ALL_APPS}>All apps</option>
-            {APP_CATALOG.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
-          </select>
-          <span className="inline-flex flex-wrap items-center gap-1.5">
-            <label className="text-[12px] text-ink-muted" htmlFor="custom-from">From</label>
-            <input
-              id="custom-from" type="date" value={customFrom} max={customTo}
-              onChange={(e) => setCustomFrom(e.target.value)}
-              className="tnum h-8 rounded-md bg-white px-2 text-[12px] text-ink ring-1 ring-hairline"
-            />
-            <label className="text-[12px] text-ink-muted" htmlFor="custom-to">To</label>
-            <input
-              id="custom-to" type="date" value={customTo} min={customFrom}
-              onChange={(e) => setCustomTo(e.target.value)}
-              className="tnum h-8 rounded-md bg-white px-2 text-[12px] text-ink ring-1 ring-hairline"
-            />
-            <button
-              type="button" onClick={() => startTransition(() => setAppliedCustom(true))}
-              className={`h-8 rounded-full px-3.5 text-[12px] font-medium ring-1 ${appliedCustom ? "bg-ink text-white ring-ink" : "text-ink ring-hairline hover:bg-stone-100"}`}
-            >
-              Apply{appliedCustom ? " ✓" : ""}
-            </button>
-            {appliedCustom && (
-              <button type="button" onClick={() => pickRange("14d")} className="text-[12px] font-medium text-ink-muted underline">Reset</button>
-            )}
-          </span>
-          <span className="tnum text-[12px] text-ink-muted">
-            All dates <strong className="font-semibold text-ink">UTC</strong>
-            {data && <> · {data.fromDate} → {data.toDate}</>}
-          </span>
-          <div className="ml-auto flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="text-[24px] font-semibold leading-tight tracking-tight">Monetization revenue</h1>
             {data?.demo && (
-              <span className="inline-flex h-8 items-center gap-1.5 rounded-full bg-amber-50 px-2.5 text-[12px] font-medium text-warn ring-1 ring-amber-200">
-                <AlertTriangle size={13} /> Demo data
+              <span className="inline-flex h-6 items-center gap-1.5 rounded-full bg-amber-50 px-2.5 text-[11px] font-medium text-warn ring-1 ring-amber-200">
+                <AlertTriangle size={12} /> Demo data
               </span>
             )}
-            <span className="tnum inline-flex h-8 items-center rounded-full px-2.5 text-[12px] font-medium text-ink-muted ring-1 ring-hairline">
-              {data ? `${data.sync.filter((s) => s.state === "OK" || s.state === "VERIFIED_ZERO").length}/${data.sync.length} sources synced` : "— sources"}
-              {data && <span className="ml-1.5 text-ink-faint">· {new Date(data.generatedAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "UTC" })} UTC</span>}
-            </span>
-            <button
-              type="button" onClick={() => void refetch()} disabled={isFetching}
-              className="inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[12px] font-medium text-ink ring-1 ring-hairline transition hover:bg-stone-100 disabled:opacity-50"
-            >
-              <RefreshCw size={13} className={isFetching ? "animate-spin" : undefined} /> Refresh
-            </button>
-            <button
-              type="button" disabled={!data} onClick={() => data && exportDailyCsv(data)}
-              className="inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[12px] font-medium text-ink ring-1 ring-hairline transition hover:bg-stone-100 disabled:opacity-50"
-            >
-              <Download size={13} /> Daily CSV
-            </button>
-            <button
-              type="button" disabled={!data} onClick={() => data && exportReconciliationCsv(data)}
-              className="inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[12px] font-medium text-ink ring-1 ring-hairline transition hover:bg-stone-100 disabled:opacity-50"
-            >
-              <Download size={13} /> Reconciliation CSV
-            </button>
           </div>
+          <p className="mt-1 text-[13px] text-ink-muted">LevelPlay mediation estimates vs network-dashboard payable truth.</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2 pt-0.5">
+          <button
+            type="button" onClick={() => void refetch()} disabled={isFetching}
+            className="inline-flex h-9 items-center gap-1.5 rounded-full bg-ink px-4 text-[13px] font-medium text-white transition hover:bg-stone-800 disabled:opacity-50"
+          >
+            <RefreshCw size={14} className={isFetching ? "animate-spin" : undefined} /> Refresh
+          </button>
+          <button
+            type="button" disabled={!data} onClick={() => data && exportDailyCsv(data)}
+            className="inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-medium text-ink ring-1 ring-hairline transition hover:bg-stone-100 disabled:opacity-50"
+          >
+            <Download size={14} /> Daily CSV
+          </button>
+          <button
+            type="button" disabled={!data} onClick={() => data && exportReconciliationCsv(data)}
+            className="inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-medium text-ink ring-1 ring-hairline transition hover:bg-stone-100 disabled:opacity-50"
+          >
+            <Download size={14} /> Reconciliation CSV
+          </button>
           {isFetching && !isLoading && <span className="text-[12px] text-ink-faint">Updating…</span>}
         </div>
       </div>
+
+      {/* ── Filter bar ──────────────────────────────────────────────── */}
+      <section aria-label="Dashboard filters" className="mt-5 border border-hairline bg-white px-4 py-3.5" style={{ borderRadius: tokens.radius.lg }}>
+        <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
+          <div>
+            <span id="filter-range-label" className="mb-1.5 block text-[10px] font-semibold uppercase tracking-[0.12em] text-ink-faint">Date range</span>
+            <div role="tablist" aria-labelledby="filter-range-label" className="inline-flex h-9 items-center overflow-hidden rounded-full ring-1 ring-hairline">
+              {RANGES.map((r) => (
+                <button
+                  key={r} type="button" role="tab" aria-selected={range === r && !appliedCustom} onClick={() => pickRange(r)}
+                  className={`h-full px-4 text-[13px] font-medium transition ${range === r && !appliedCustom ? "bg-ink text-white" : "bg-white text-ink-muted hover:bg-stone-100"}`}
+                >
+                  {RANGE_LABEL[r]}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div>
+            <label htmlFor="app-filter" className="mb-1.5 block text-[10px] font-semibold uppercase tracking-[0.12em] text-ink-faint">App</label>
+            <select
+              id="app-filter" value={appFilter} onChange={(e) => startTransition(() => setAppFilter(e.target.value))}
+              className="tnum h-9 rounded-full bg-white px-3 text-[13px] font-medium text-ink ring-1 ring-hairline"
+            >
+              <option value={ALL_APPS}>All apps</option>
+              {APP_CATALOG.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+            </select>
+          </div>
+          <div>
+            <span className="mb-1.5 block text-[10px] font-semibold uppercase tracking-[0.12em] text-ink-faint">Custom range</span>
+            <div className="flex h-9 items-center gap-1.5">
+              <input
+                aria-label="Custom range start" type="date" value={customFrom} max={customTo}
+                onChange={(e) => setCustomFrom(e.target.value)}
+                className="tnum h-9 w-[146px] rounded-md bg-white px-2 text-[12px] text-ink ring-1 ring-hairline"
+              />
+              <span className="text-ink-faint" aria-hidden>→</span>
+              <input
+                aria-label="Custom range end" type="date" value={customTo} min={customFrom}
+                onChange={(e) => setCustomTo(e.target.value)}
+                className="tnum h-9 w-[146px] rounded-md bg-white px-2 text-[12px] text-ink ring-1 ring-hairline"
+              />
+              <button
+                type="button" onClick={() => startTransition(() => setAppliedCustom(true))}
+                className={`h-9 rounded-full px-3.5 text-[12px] font-semibold ring-1 ${appliedCustom ? "bg-ink text-white ring-ink" : "text-ink ring-hairline hover:bg-stone-100"}`}
+              >
+                Apply{appliedCustom ? " ✓" : ""}
+              </button>
+              {appliedCustom && (
+                <button type="button" onClick={() => pickRange("14d")} className="text-[12px] font-medium text-ink-muted underline">Reset</button>
+              )}
+            </div>
+          </div>
+          <div className="ml-auto text-right">
+            <span className="mb-1.5 block text-[10px] font-semibold uppercase tracking-[0.12em] text-ink-faint">Window · UTC</span>
+            <p className="tnum text-[13px] font-medium leading-5 text-ink">{data ? `${data.fromDate} → ${data.toDate}` : "—"}</p>
+            <p className="tnum mt-0.5 text-[11px] leading-4 text-ink-faint">
+              {data ? `${data.sync.filter((s) => s.state === "OK" || s.state === "VERIFIED_ZERO").length}/${data.sync.length} sources synced` : "— sources"}
+              {data && <> · {new Date(data.generatedAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "UTC" })} UTC</>}
+            </p>
+          </div>
+        </div>
+      </section>
 
       {isError && (
         <div className="mt-6 flex items-center justify-between border border-red-200 bg-red-50 px-4 py-3 text-[13px] text-bad" style={{ borderRadius: tokens.radius.md }}>
