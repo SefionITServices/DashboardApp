@@ -157,7 +157,13 @@ export function buildDashboard(metrics: DailyMetric[], range: RangeKey, opts: Bu
     // rows actually say (all-threshold-suppressed payable, or no rows at all).
     let derivedState: DataState = networkState(networkId, today);
     if (derivedState === "OK") {
-      if (mine.length === 0) derivedState = opts.demo ? "OK" : "SYNC_ERROR";
+      if (mine.length === 0) {
+        // No rows in window: a recent successful sync means verified zero
+        // volume (e.g. InMobi account with genuinely $0 traffic), not an error.
+        const lastSync = opts.syncTimes?.[networkId];
+        const syncFresh = Boolean(lastSync && Date.now() - Date.parse(lastSync) <= 26 * 60 * 60 * 1000);
+        derivedState = opts.demo || syncFresh ? (opts.demo ? "OK" : "VERIFIED_ZERO") : "SYNC_ERROR";
+      }
       else if (payableRevenue === null && mine.some((r) => r.state === "THRESHOLD_SUPPRESSED")) derivedState = "THRESHOLD_SUPPRESSED";
     }
     return {
@@ -280,6 +286,7 @@ export function buildDashboard(metrics: DailyMetric[], range: RangeKey, opts: Bu
 
 function syncDetail(networkId: NetworkId, today: string, state: DataState = "OK"): string {
   if (state === "SYNC_ERROR") return "No rows synced yet — connector error or missing credentials (see POST /api/sync/run output).";
+  if (state === "VERIFIED_ZERO") return "Sync OK — network returned no rows in this window (verified zero volume, check placements are active).";
   if (state === "THRESHOLD_SUPPRESSED") return "Reporting OK, but revenue is threshold-suppressed at current volume (Meta omits it rather than showing $0).";
   switch (networkId) {
     case "meta": return "LevelPlay estimate present; Meta payable threshold-suppressed on low-volume days (never shown as $0).";

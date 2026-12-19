@@ -185,7 +185,10 @@ export const inmobiConnector: NetworkConnector = {
     // all timestamps GMT. Response rows live under `respList`.
     if (!env.INMOBI_API_KEY) throw new CredentialMissingError("inmobi");
     const sessionId = await inmobiSessionId();
-    const body = await fetchJsonRetry("https://api.inmobi.com/v3.0/reporting/publisher.json", {
+    // NOTE: the .json variant returns hollow 429s on this account (verified
+    // 2026-12-18, quota remaining 1499/1500); the canonical URL without .json
+    // returns 200. Session header auth is identical.
+    const body = await fetchJsonRetry("https://api.inmobi.com/v3.0/reporting/publisher", {
       method: "POST",
       headers: {
         "content-type": "application/json",

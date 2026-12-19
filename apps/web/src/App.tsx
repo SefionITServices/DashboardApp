@@ -54,79 +54,84 @@ function RevenueDashboard() {
           <p className="mt-0.5 text-[13px] text-ink-muted">LevelPlay mediation estimates vs network-dashboard payable truth.</p>
         </div>
       </div>
-      <div className="mt-4 flex flex-wrap items-center gap-3">
-        <div role="tablist" aria-label="Date range" className="inline-flex overflow-hidden rounded-full ring-1 ring-hairline">
-          {RANGES.map((r) => (
-            <button
-              key={r} type="button" role="tab" aria-selected={range === r} onClick={() => pickRange(r)}
-              className={`px-3.5 py-1.5 text-[13px] font-medium transition ${range === r ? "bg-ink text-white" : "bg-white text-ink-muted hover:bg-stone-100"}`}
-            >
-              {RANGE_LABEL[r]}
-            </button>
-          ))}
-        </div>
-        <select
-          aria-label="App filter" value={appFilter} onChange={(e) => startTransition(() => setAppFilter(e.target.value))}
-          className="tnum rounded-full bg-white px-3 py-1.5 text-[13px] font-medium text-ink ring-1 ring-hairline"
-        >
-          <option value={ALL_APPS}>All apps</option>
-          {APP_CATALOG.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
-        </select>
-        <span className="inline-flex flex-wrap items-center gap-1.5">
-          <label className="text-[12px] text-ink-muted" htmlFor="custom-from">From</label>
-          <input
-            id="custom-from" type="date" value={customFrom} max={customTo}
-            onChange={(e) => setCustomFrom(e.target.value)}
-            className="tnum rounded-full bg-white px-2.5 py-1 text-[12px] ring-1 ring-hairline"
-          />
-          <label className="text-[12px] text-ink-muted" htmlFor="custom-to">To</label>
-          <input
-            id="custom-to" type="date" value={customTo} min={customFrom}
-            onChange={(e) => setCustomTo(e.target.value)}
-            className="tnum rounded-full bg-white px-2.5 py-1 text-[12px] ring-1 ring-hairline"
-          />
-          <button
-            type="button" onClick={() => startTransition(() => setAppliedCustom(true))}
-            className={`rounded-full px-3 py-1 text-[12px] font-medium ring-1 ${appliedCustom ? "bg-ink text-white ring-ink" : "text-ink ring-hairline hover:bg-stone-100"}`}
+      <div className="mt-4 border border-hairline bg-white p-3" style={{ borderRadius: tokens.radius.lg }}>
+        <div className="flex flex-wrap items-center gap-2">
+          <div role="tablist" aria-label="Date range" className="inline-flex h-8 items-center overflow-hidden rounded-full ring-1 ring-hairline">
+            {RANGES.map((r) => (
+              <button
+                key={r} type="button" role="tab" aria-selected={range === r && !appliedCustom} onClick={() => pickRange(r)}
+                className={`h-full px-3.5 text-[13px] font-medium transition ${range === r && !appliedCustom ? "bg-ink text-white" : "bg-white text-ink-muted hover:bg-stone-100"}`}
+              >
+                {RANGE_LABEL[r]}
+              </button>
+            ))}
+          </div>
+          <span className="hidden h-6 w-px bg-hairline sm:block" aria-hidden />
+          <select
+            aria-label="App filter" value={appFilter} onChange={(e) => startTransition(() => setAppFilter(e.target.value))}
+            className="tnum h-8 rounded-full bg-white px-3 text-[13px] font-medium text-ink ring-1 ring-hairline"
           >
-            Apply{appliedCustom ? " ✓" : ""}
-          </button>
-          {appliedCustom && (
-            <button type="button" onClick={() => pickRange("14d")} className="text-[12px] font-medium text-ink-muted underline">Reset</button>
-          )}
-        </span>
-        <span className="text-[12px] text-ink-muted">
-          All dates <strong className="font-semibold text-ink">UTC</strong>
-          {data && <> · {data.fromDate} → {data.toDate}</>}
-        </span>
-        {data?.demo && (
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-1 text-[12px] font-medium text-warn ring-1 ring-amber-200">
-            <AlertTriangle size={13} /> Demo data
+            <option value={ALL_APPS}>All apps</option>
+            {APP_CATALOG.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+          </select>
+          <span className="inline-flex flex-wrap items-center gap-1.5">
+            <label className="text-[12px] text-ink-muted" htmlFor="custom-from">From</label>
+            <input
+              id="custom-from" type="date" value={customFrom} max={customTo}
+              onChange={(e) => setCustomFrom(e.target.value)}
+              className="tnum h-8 rounded-md bg-white px-2 text-[12px] text-ink ring-1 ring-hairline"
+            />
+            <label className="text-[12px] text-ink-muted" htmlFor="custom-to">To</label>
+            <input
+              id="custom-to" type="date" value={customTo} min={customFrom}
+              onChange={(e) => setCustomTo(e.target.value)}
+              className="tnum h-8 rounded-md bg-white px-2 text-[12px] text-ink ring-1 ring-hairline"
+            />
+            <button
+              type="button" onClick={() => startTransition(() => setAppliedCustom(true))}
+              className={`h-8 rounded-full px-3.5 text-[12px] font-medium ring-1 ${appliedCustom ? "bg-ink text-white ring-ink" : "text-ink ring-hairline hover:bg-stone-100"}`}
+            >
+              Apply{appliedCustom ? " ✓" : ""}
+            </button>
+            {appliedCustom && (
+              <button type="button" onClick={() => pickRange("14d")} className="text-[12px] font-medium text-ink-muted underline">Reset</button>
+            )}
           </span>
-        )}
-        <span className="inline-flex items-center rounded-full px-2.5 py-1 text-[12px] font-medium text-ink-muted ring-1 ring-hairline">
-          {data ? `${data.sync.filter((s) => s.state === "OK").length}/${data.sync.length} sources synced` : "— sources"}
-          {data && <span className="tnum ml-1.5 text-ink-faint">· {new Date(data.generatedAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "UTC" })} UTC</span>}
-        </span>
-        <button
-          type="button" onClick={() => void refetch()} disabled={isFetching}
-          className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[12px] font-medium text-ink ring-1 ring-hairline transition hover:bg-stone-100 disabled:opacity-50"
-        >
-          <RefreshCw size={13} className={isFetching ? "animate-spin" : undefined} /> Refresh
-        </button>
-        <button
-          type="button" disabled={!data} onClick={() => data && exportDailyCsv(data)}
-          className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[12px] font-medium text-ink ring-1 ring-hairline transition hover:bg-stone-100 disabled:opacity-50"
-        >
-          <Download size={13} /> Daily CSV
-        </button>
-        <button
-          type="button" disabled={!data} onClick={() => data && exportReconciliationCsv(data)}
-          className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[12px] font-medium text-ink ring-1 ring-hairline transition hover:bg-stone-100 disabled:opacity-50"
-        >
-          <Download size={13} /> Reconciliation CSV
-        </button>
-        {isFetching && !isLoading && <span className="text-[12px] text-ink-faint">Updating…</span>}
+          <span className="tnum text-[12px] text-ink-muted">
+            All dates <strong className="font-semibold text-ink">UTC</strong>
+            {data && <> · {data.fromDate} → {data.toDate}</>}
+          </span>
+          <div className="ml-auto flex flex-wrap items-center gap-2">
+            {data?.demo && (
+              <span className="inline-flex h-8 items-center gap-1.5 rounded-full bg-amber-50 px-2.5 text-[12px] font-medium text-warn ring-1 ring-amber-200">
+                <AlertTriangle size={13} /> Demo data
+              </span>
+            )}
+            <span className="tnum inline-flex h-8 items-center rounded-full px-2.5 text-[12px] font-medium text-ink-muted ring-1 ring-hairline">
+              {data ? `${data.sync.filter((s) => s.state === "OK" || s.state === "VERIFIED_ZERO").length}/${data.sync.length} sources synced` : "— sources"}
+              {data && <span className="ml-1.5 text-ink-faint">· {new Date(data.generatedAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "UTC" })} UTC</span>}
+            </span>
+            <button
+              type="button" onClick={() => void refetch()} disabled={isFetching}
+              className="inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[12px] font-medium text-ink ring-1 ring-hairline transition hover:bg-stone-100 disabled:opacity-50"
+            >
+              <RefreshCw size={13} className={isFetching ? "animate-spin" : undefined} /> Refresh
+            </button>
+            <button
+              type="button" disabled={!data} onClick={() => data && exportDailyCsv(data)}
+              className="inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[12px] font-medium text-ink ring-1 ring-hairline transition hover:bg-stone-100 disabled:opacity-50"
+            >
+              <Download size={13} /> Daily CSV
+            </button>
+            <button
+              type="button" disabled={!data} onClick={() => data && exportReconciliationCsv(data)}
+              className="inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[12px] font-medium text-ink ring-1 ring-hairline transition hover:bg-stone-100 disabled:opacity-50"
+            >
+              <Download size={13} /> Reconciliation CSV
+            </button>
+          </div>
+          {isFetching && !isLoading && <span className="text-[12px] text-ink-faint">Updating…</span>}
+        </div>
       </div>
 
       {isError && (
@@ -248,44 +253,76 @@ export function App() {
     `inline-flex items-center gap-1.5 px-3.5 py-1.5 text-[13px] font-medium transition ${active ? "bg-ink text-white" : "text-ink-muted hover:bg-stone-100"}`;
 
   return (
-    <div className="min-h-screen">
-      {/* ── Navigation banner (sticky) ─────────────────────────────── */}
-      <header className="sticky top-0 z-40 border-b-2 border-ink bg-paper">
-        <div className="mx-auto flex max-w-[1240px] flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2.5 sm:px-6">
-          <button type="button" onClick={() => go("revenue")} className="flex items-baseline gap-2 text-left">
-            <span className="text-[15px] font-bold tracking-tight">Safon</span>
-            <span className="hidden text-[12px] font-medium uppercase tracking-[0.14em] text-ink-faint sm:inline">Ad Performance</span>
+    <div className="flex min-h-screen">
+      {/* ── Left sidebar (desktop) ─────────────────────────────── */}
+      <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r border-hairline bg-white md:flex" aria-label="Sidebar">
+        <button type="button" onClick={() => go("revenue")} className="border-b border-hairline px-5 py-5 text-left">
+          <span className="block text-[17px] font-bold leading-tight tracking-tight">Safon</span>
+          <span className="mt-0.5 block text-[11px] font-medium uppercase tracking-[0.16em] text-ink-faint">Ad Performance</span>
+        </button>
+        <nav aria-label="Main navigation" className="flex flex-col gap-1 p-3">
+          <p className="px-2 pb-1 pt-1 text-[11px] font-semibold uppercase tracking-wide text-ink-faint">Dashboards</p>
+          <button
+            type="button" onClick={() => go("revenue")} aria-current={page === "revenue"}
+            className={`flex items-center gap-2.5 rounded-md px-3 py-2 text-left text-[13px] font-medium transition ${page === "revenue" ? "bg-ink text-white" : "text-ink-muted hover:bg-stone-100"}`}
+          >
+            <BarChart3 size={16} /> Revenue Dashboard
           </button>
-          <nav aria-label="Main navigation" className="flex flex-wrap items-center gap-1">
-            <button type="button" onClick={() => go("revenue")} aria-current={page === "revenue"} className={navBtn(page === "revenue")} style={{ borderRadius: tokens.radius.md }}>
-              <BarChart3 size={14} /> Revenue Dashboard
-            </button>
-            {isAdmin && (
-              <button type="button" onClick={() => go("settings")} aria-current={page === "settings"} className={navBtn(page === "settings")} style={{ borderRadius: tokens.radius.md }}>
-                <Settings2 size={14} /> Settings
-              </button>
-            )}
-          </nav>
-          <div className="ml-auto flex items-center gap-2">
-            <span className="tnum hidden text-[12px] text-ink-muted md:inline">
-              {me.data.email} <span className="capitalize text-ink-faint">· {me.data.role}</span>
-            </span>
+          {isAdmin && (
             <button
-              type="button" onClick={() => logout.mutate()} disabled={logout.isPending}
-              className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[12px] font-medium text-ink ring-1 ring-hairline transition hover:bg-stone-100 disabled:opacity-50"
+              type="button" onClick={() => go("settings")} aria-current={page === "settings"}
+              className={`flex items-center gap-2.5 rounded-md px-3 py-2 text-left text-[13px] font-medium transition ${page === "settings" ? "bg-ink text-white" : "text-ink-muted hover:bg-stone-100"}`}
             >
-              <LogOut size={13} /> Log out
+              <Settings2 size={16} /> Settings
+            </button>
+          )}
+        </nav>
+        <div className="mt-auto border-t border-hairline p-4">
+          <p className="tnum truncate text-[13px] font-medium text-ink">{me.data.email}</p>
+          <p className="mt-0.5 text-[12px] capitalize text-ink-faint">{me.data.role}</p>
+          <button
+            type="button" onClick={() => logout.mutate()} disabled={logout.isPending}
+            className="mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-[12px] font-medium text-ink ring-1 ring-hairline transition hover:bg-stone-100 disabled:opacity-50"
+          >
+            <LogOut size={13} /> Log out
+          </button>
+        </div>
+      </aside>
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        {/* ── Top bar (mobile / tablet) ────────────────────────── */}
+        <header className="sticky top-0 z-40 border-b-2 border-ink bg-paper md:hidden">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5">
+            <button type="button" onClick={() => go("revenue")} className="flex items-baseline gap-2 text-left">
+              <span className="text-[15px] font-bold tracking-tight">Safon</span>
+              <span className="text-[11px] font-medium uppercase tracking-[0.14em] text-ink-faint">Ad Performance</span>
+            </button>
+            <nav aria-label="Main navigation" className="flex items-center gap-1">
+              <button type="button" onClick={() => go("revenue")} aria-current={page === "revenue"} className={navBtn(page === "revenue")} style={{ borderRadius: tokens.radius.md }}>
+                <BarChart3 size={14} /> Revenue
+              </button>
+              {isAdmin && (
+                <button type="button" onClick={() => go("settings")} aria-current={page === "settings"} className={navBtn(page === "settings")} style={{ borderRadius: tokens.radius.md }}>
+                  <Settings2 size={14} /> Settings
+                </button>
+              )}
+            </nav>
+            <button
+              type="button" onClick={() => logout.mutate()} disabled={logout.isPending} aria-label="Log out"
+              className="ml-auto inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] font-medium text-ink ring-1 ring-hairline transition hover:bg-stone-100 disabled:opacity-50"
+            >
+              <LogOut size={13} />
             </button>
           </div>
-        </div>
-      </header>
+        </header>
 
-      <div className="mx-auto max-w-[1240px] px-4 pb-16 pt-5 sm:px-6">
-        {page === "revenue" && <RevenueDashboard />}
-        {page === "settings" && isAdmin && <SettingsPage key={settingsTabFromHash()} initialTab={settingsTabFromHash()} />}
-        {page === "settings" && !isAdmin && (
-          <p className="text-[13px] text-ink-muted">Settings are available to administrators only. Your role: {me.data.role}.</p>
-        )}
+        <main className="mx-auto w-full max-w-[1240px] px-4 pb-16 pt-5 sm:px-6">
+          {page === "revenue" && <RevenueDashboard />}
+          {page === "settings" && isAdmin && <SettingsPage key={settingsTabFromHash()} initialTab={settingsTabFromHash()} />}
+          {page === "settings" && !isAdmin && (
+            <p className="text-[13px] text-ink-muted">Settings are available to administrators only. Your role: {me.data.role}.</p>
+          )}
+        </main>
       </div>
     </div>
   );
