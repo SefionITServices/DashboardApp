@@ -115,7 +115,7 @@ export async function getDashboard(q: DashboardQuery = {}): Promise<DashboardRes
     spend.clicks = sumOrNull(ads.map((r) => r.clicks));
     spend.conversions = sumOrNull(ads.map((r) => r.conversions));
     spend.users = sumOrNull(ga4.map((r) => r.users));
-    if (!spend.configured) spend.note = "Spend tracking not connected — add Google Ads credentials in Settings.";
+    if (!spend.configured) spend.note = "Spend tracking not connected — add Google Ads / GA4 credentials in Settings.";
     else if (spend.totalCost === null) spend.note = "Spend connected — no spend rows in this window yet (run a sync).";
   } catch {
     spend.note = "Spend table unavailable.";

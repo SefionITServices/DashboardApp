@@ -62,7 +62,7 @@ settingsRoutes.post("/test/:id", requireAuth, requireAdmin, async (c) => {
     return c.json({ id, label: target.label, ok: true, rows: rows.length, window: { from, to } });
   } catch (err) {
     if (err instanceof CredentialMissingError) {
-      return c.json({ id, label: target.label, ok: false, pending: true, error: "Credentials not set yet" });
+      return c.json({ id, label: target.label, ok: false, pending: true, error: (err as Error).message.slice(0, 220) });
     }
     if (err instanceof PendingConnectorError) {
       return c.json({ id, label: target.label, ok: false, pending: true, error: (err as Error).message.slice(0, 220) });

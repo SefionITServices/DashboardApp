@@ -34,8 +34,10 @@ export interface NetworkConnector {
 
 export class CredentialMissingError extends Error {
   readonly code = "CREDENTIAL_MISSING";
-  constructor(connector: string) {
-    super(`${connector}: credentials not configured (see apps/api/.env.example)`);
+  /** detail names exactly which field(s) are missing so UI labels can say
+   * what to add instead of a generic "not set yet". */
+  constructor(connector: string, detail?: string) {
+    super(detail ? `${connector}: ${detail}` : `${connector}: credentials not configured (see Settings → API Keys)`);
   }
 }
 

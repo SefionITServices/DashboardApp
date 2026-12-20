@@ -6,12 +6,16 @@ import { UsersPage } from "./UsersPage";
 
 const TEST_ID_BY_ENV: Record<string, string> = {
   LEVELPLAY_SECRET_KEY: "levelplay",
+  LEVELPLAY_REFRESH_TOKEN: "levelplay",
   META_SYSTEM_USER_TOKEN: "meta",
   UNITY_API_KEY: "unity_ads",
   INMOBI_API_KEY: "inmobi",
   LIFTOFF_REPORTING_API_KEY: "liftoff",
+  INMOBI_USERNAME: "inmobi",
   GOOGLE_ADS_CUSTOMER_ID: "google_ads",
+  GOOGLE_REFRESH_TOKEN: "google_ads",
   GA4_PROPERTY_ID: "ga4",
+  GA4_SERVICE_ACCOUNT_JSON: "ga4",
 };
 
 export type SettingsTab = "keys" | "users" | "security";
@@ -49,7 +53,7 @@ function CredentialCard({ cred }: { cred: CredentialStatus }) {
         setResult(
           r.ok
             ? { ok: true, text: `Connected — ${r.rows ?? 0} rows in last 3 days` }
-            : { ok: false, text: r.pending ? "Not set yet" : (r.error ?? "Connection failed") },
+            : { ok: false, text: r.error ?? (r.pending ? "Not configured yet" : "Connection failed") },
         ),
       onError: (err) => setResult({ ok: false, text: err.message }),
     });
@@ -123,7 +127,7 @@ function KeysTab() {
     <section aria-label="API credentials" className="border border-hairline bg-white px-5 py-4" style={{ borderRadius: tokens.radius.lg }}>
       <h2 className="flex items-center gap-2 text-[14px] font-semibold"><ShieldCheck size={16} className="text-payable" /> Network API credentials</h2>
       <p className="mt-1 text-[13px] leading-relaxed text-ink-muted">
-        Keys are stored **only on the server** (the API's `.env` file) and are never sent back to this browser — this page shows
+        Keys are stored only on the server (the API's .env file) and are never sent back to this browser — this page shows
         only “Set / Not set”. Paste a rotated value and Save; it takes effect immediately (cached tokens are reset). Rotate any key
         in its platform console if it is ever exposed.
       </p>

@@ -11,7 +11,7 @@ export function SpendCard({ spend, payableMatched }: { spend: SpendSummary; paya
       <section aria-label="Spend" className="border border-dashed border-hairlineStrong bg-white px-5 py-3.5" style={{ borderRadius: tokens.radius.lg }}>
         <p className="text-[13px] font-semibold text-ink">Spend vs revenue</p>
         <p className="mt-0.5 text-[12px] leading-relaxed text-ink-muted">
-          Not connected yet. Add Google Ads + GA4 credentials under **Settings → API Keys**, then Run sync — cost, installs/users and ROAS will appear here beside payable revenue.
+          Not connected yet. Add Google Ads / GA4 credentials under Settings → API Keys, then Run sync — cost, installs/users and ROAS will appear here beside payable revenue.
           {spend.note ? ` ${spend.note}` : ""}
         </p>
       </section>

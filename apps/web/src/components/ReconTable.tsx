@@ -18,7 +18,7 @@ const STATE_LABEL: Record<DataState, string> = {
   OK: "Synced",
   VERIFIED_ZERO: "Verified $0",
   THRESHOLD_SUPPRESSED: "Below reporting threshold",
-  PENDING_CREDENTIALS: "API key pending",
+  PENDING_CREDENTIALS: "Payable not connected",
   SUNSET: "Demand ended 31 Dec 2026",
   SYNC_ERROR: "Sync error",
 };

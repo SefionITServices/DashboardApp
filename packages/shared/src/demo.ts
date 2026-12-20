@@ -21,8 +21,11 @@ const BASE_ESTIMATE_USD: Record<NetworkId, number> = {
 const FORMAT_WEIGHT: Record<string, number> = { interstitial: 0.52, rewarded: 0.31, banner: 0.11, native: 0.06 };
 const SUNSET_DATE = "2026-12-31"; // ironSource Ads network demand ends (per source plan)
 
-export function networkState(networkId: NetworkId, today: string): DataState {
-  if (networkId === "liftoff") return "PENDING_CREDENTIALS";
+export function networkState(networkId: NetworkId, today: string, demo = false): DataState {
+  // Liftoff payable is pending in the demo dataset only. In live mode its
+  // state must come from actual sync attempts/rows — hardcoding it here
+  // labelled Liftoff "API key pending" even after the key was saved.
+  if (demo && networkId === "liftoff") return "PENDING_CREDENTIALS";
   if (networkId === "ironsource_ads" && today > SUNSET_DATE) return "SUNSET";
   return "OK";
 }
@@ -34,7 +37,7 @@ export function demoMetrics(days = 40, today = utcToday()): DailyMetric[] {
     const date = addDaysUtc(today, -offset);
     const maturity = date >= today ? "LIVE" : date === addDaysUtc(today, -1) ? "PROVISIONAL" : "SETTLED";
     for (const networkId of NETWORK_IDS) {
-      const state = networkState(networkId, today);
+      const state = networkState(networkId, today, true);
       for (const format of FORMATS) {
         const w = FORMAT_WEIGHT[format] ?? 0.1;
         const wave = 0.75 + 0.5 * hash01(networkId, format, date);
@@ -159,7 +162,7 @@ export function buildDashboard(metrics: DailyMetric[], range: RangeKey, opts: Bu
     });
     // Derived state: credential/sunset states win; otherwise reflect what the
     // rows actually say (all-threshold-suppressed payable, or no rows at all).
-    let derivedState: DataState = networkState(networkId, today);
+    let derivedState: DataState = networkState(networkId, today, opts.demo);
     if (derivedState === "OK") {
       if (mine.length === 0) {
         // No rows in window: a recent successful sync means verified zero
@@ -172,7 +175,7 @@ export function buildDashboard(metrics: DailyMetric[], range: RangeKey, opts: Bu
     }
     const attempt = opts.syncAttempts?.[networkId];
     if (attempt?.status === "error") derivedState = "SYNC_ERROR";
-    else if (attempt?.status === "pending_credentials" && derivedState !== "SUNSET") derivedState = "PENDING_CREDENTIALS";
+    else if (attempt?.status === "pending_credentials" && derivedState !== "SUNSET" && payableRevenue === null) derivedState = "PENDING_CREDENTIALS";
     return {
       networkId, name: NETWORK_META[networkId].name,
       state: derivedState,
@@ -277,7 +280,7 @@ export function buildDashboard(metrics: DailyMetric[], range: RangeKey, opts: Bu
   const levelRank: Record<DashboardAlert["level"], number> = { bad: 0, warn: 1, info: 2 };
   alerts.sort((a, b) => levelRank[a.level] - levelRank[b.level]);
 
-  const spend: SpendSummary = opts.spend ?? { ...NO_SPEND, note: opts.demo ? "Spend tracking connects in live mode (Google Ads + GA4)." : "Spend tracking not connected — add Google Ads credentials in Settings." };
+  const spend: SpendSummary = opts.spend ?? { ...NO_SPEND, note: opts.demo ? "Spend tracking connects in live mode (Google Ads + GA4)." : "Spend tracking not connected — add Google Ads / GA4 credentials in Settings." };
   if (spend.configured && spend.totalCost && spend.totalCost > 0 && payableMatched !== null) {
     spend.roas = payableMatched / spend.totalCost;
   }
@@ -294,7 +297,7 @@ export function buildDashboard(metrics: DailyMetric[], range: RangeKey, opts: Bu
     },
     series, networks,
     sync: NETWORK_IDS.map((networkId) => ({
-      networkId, label: NETWORK_META[networkId].name, state: networks.find((n) => n.networkId === networkId)?.state ?? networkState(networkId, today),
+      networkId, label: NETWORK_META[networkId].name, state: networks.find((n) => n.networkId === networkId)?.state ?? networkState(networkId, today, opts.demo),
       detail: syncAttemptsDetail(opts.syncAttempts?.[networkId], networkId, today, networks.find((n) => n.networkId === networkId)?.state ?? "OK"),
       lastSyncedAt: opts.syncTimes?.[networkId] ?? (opts.demo ? `${today}T06:00:00.000Z` : null),
       lastAttemptAt: opts.syncAttempts?.[networkId]?.at ?? (opts.demo ? `${today}T06:00:00.000Z` : null),
@@ -310,7 +313,7 @@ function syncAttemptsDetail(
   state: DataState,
 ): string {
   if (attempt?.status === "error") return "Latest sync failed — previously synced data is retained. Check Settings → Test connection.";
-  if (attempt?.status === "pending_credentials") return "Sync skipped because connector credentials are missing. Check Settings → API Keys.";
+  if (attempt?.status === "pending_credentials") return "Payable sync not connected yet — missing credentials or connector pending. Check Settings → API Keys and Test.";
   return syncDetail(networkId, today, state);
 }
 
@@ -320,7 +323,7 @@ function syncDetail(networkId: NetworkId, today: string, state: DataState = "OK"
   if (state === "THRESHOLD_SUPPRESSED") return "Reporting OK, but revenue is threshold-suppressed at current volume (Meta omits it rather than showing $0).";
   switch (networkId) {
     case "meta": return "LevelPlay estimate present; Meta payable threshold-suppressed on low-volume days (never shown as $0).";
-    case "liftoff": return "Reporting API key requested 2026-12-06, not yet issued — estimate-only until it arrives.";
+    case "liftoff": return "Estimate-only until the Liftoff publisher connector ships (v3) — a saved Reporting API Key alone does not enable payable sync yet.";
     case "ironsource_ads": return today > SUNSET_DATE ? "Network demand ended 31 Dec 2026 — row held at SUNSET." : "Demand ends 31 Dec 2026; expect this row to go to zero.";
     default: return "Daily pull OK (06:00 UTC, 14-day rolling lookback).";
   }

@@ -4,7 +4,7 @@ import { addDaysUtc, rangeBounds, utcToday } from "@safon/shared";
 import { env } from "../env.js";
 import { levelPlayConnector } from "../connectors/levelplay.js";
 import { payableConnectors } from "../connectors/payable.js";
-import { fetchGa4Daily, fetchGoogleAdsDaily, spendConfigured, type SpendRow } from "../connectors/spend.js";
+import { fetchGa4Daily, fetchGoogleAdsDaily, ga4Configured, googleAdsConfigured, type SpendRow } from "../connectors/spend.js";
 import { CredentialMissingError, PendingConnectorError, type ConnectorRow, type NetworkConnector } from "../connectors/types.js";
 
 /**
@@ -41,8 +41,14 @@ export async function runSync(): Promise<{ ok: boolean; demo: boolean; rows: num
 
   // Spend side (Google Ads + GA4) when configured — failures never block revenue sync.
   let spendRows: SpendRow[] = [];
-  if (spendConfigured()) {
-    for (const [id, fn] of [["google_ads", fetchGoogleAdsDaily], ["ga4", fetchGa4Daily]] as const) {
+  {
+    // Attempt only the spend sources that are actually configured, so an
+    // unconfigured source doesn't record a misleading pending/error run.
+    const spendSources = [
+      ...(googleAdsConfigured() ? [["google_ads", fetchGoogleAdsDaily] as const] : []),
+      ...(ga4Configured() ? [["ga4", fetchGa4Daily] as const] : []),
+    ];
+    for (const [id, fn] of spendSources) {
       const connStart = new Date();
       try {
         const rows = await fn(window);

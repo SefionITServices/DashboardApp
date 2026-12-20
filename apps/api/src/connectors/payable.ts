@@ -38,7 +38,7 @@ export const metaConnector: NetworkConnector = {
   id: "meta",
   label: "Meta Audience Network (payable)",
   async fetchDaily({ from, to }: FetchWindow): Promise<ConnectorRow[]> {
-    if (!env.META_SYSTEM_USER_TOKEN) throw new CredentialMissingError("meta");
+    if (!env.META_SYSTEM_USER_TOKEN) throw new CredentialMissingError("meta", "missing Meta Access Token (Settings → API Keys)");
     const grouped = new Map<string, ConnectorRow>();
     const ensure = (date: string, format: AdFormat): ConnectorRow => {
       const k = `${date}|${format}`;
@@ -124,7 +124,7 @@ export const unityConnector: NetworkConnector = {
   id: "unity_ads",
   label: "Unity Ads (payable)",
   async fetchDaily({ from, to }: FetchWindow): Promise<ConnectorRow[]> {
-    if (!env.UNITY_API_KEY) throw new CredentialMissingError("unity_ads");
+    if (!env.UNITY_API_KEY) throw new CredentialMissingError("unity_ads", "missing Unity Ads API Key (Settings → API Keys)");
     const url = new URL(`https://monetization.api.unity.com/stats/v1/operate/organizations/${env.UNITY_ORG_ID}`);
     url.searchParams.set("startDate", from);
     url.searchParams.set("endDate", to);
@@ -183,7 +183,7 @@ export const inmobiConnector: NetworkConnector = {
     // Real API (verified 2026-12-18): POST /v3.0/reporting/publisher.json with
     // accountId + secretKey + sessionId headers; body reportRequest envelope;
     // all timestamps GMT. Response rows live under `respList`.
-    if (!env.INMOBI_API_KEY) throw new CredentialMissingError("inmobi");
+    if (!env.INMOBI_API_KEY) throw new CredentialMissingError("inmobi", "missing InMobi Reporting API Key (Settings → API Keys)");
     const sessionId = await inmobiSessionId();
     // NOTE: the .json variant returns hollow 429s on this account (verified
     // 2026-12-18, quota remaining 1499/1500); the canonical URL without .json
@@ -230,8 +230,8 @@ export const liftoffConnector: NetworkConnector = {
     // a Reporting API Key alone does not enable sync — the publisher API contract
     // (endpoint + auth: Reporting API Key/ID + Secret Token) must be verified with
     // Liftoff first. Classify as pending, not a sync failure.
-    if (!env.LIFTOFF_REPORTING_API_KEY) throw new CredentialMissingError("liftoff");
-    throw new PendingConnectorError("liftoff", "publisher connector implementation pending (v3) — endpoint mapping awaiting verification with Liftoff support");
+    if (!env.LIFTOFF_REPORTING_API_KEY) throw new CredentialMissingError("liftoff", "missing Liftoff Reporting API Key (Settings → API Keys)");
+    throw new PendingConnectorError("liftoff", "Reporting API Key saved, but the Liftoff publisher connector is not implemented yet (v3) — endpoint mapping awaiting verification with Liftoff support");
   },
 };
 

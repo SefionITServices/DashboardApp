@@ -13,10 +13,29 @@ export function credentialsPath(): string {
   return existsSync(cwdLocal) ? cwdLocal : local;
 }
 
+/** Parse the credentials file. Values may be JSON-quoted (saveCredentials
+ * quotes anything containing whitespace/# /quotes, e.g. a service-account
+ * JSON pasted as one line) — unquote those back to the raw value. */
+export function parseCredentialsFile(path: string): Map<string, string> {
+  const out = new Map<string, string>();
+  if (!existsSync(path)) return out;
+  for (const line of readFileSync(path, "utf8").split(/\r?\n/)) {
+    const m = line.match(/^\s*(?:#\s*)?([A-Z_][A-Z0-9_]*)\s*=\s*(.*)$/);
+    if (!m) continue;
+    let v = m[2]!.trim();
+    if (v.startsWith('"')) {
+      try { v = JSON.parse(v) as string; } catch { /* keep raw */ }
+    }
+    out.set(m[1]!, v);
+  }
+  return out;
+}
+
 // Load credentials into process.env (values are never logged). Real env vars win.
 try {
-  const p = credentialsPath();
-  if (existsSync(p)) process.loadEnvFile(p);
+  for (const [k, v] of parseCredentialsFile(credentialsPath())) {
+    if (process.env[k] === undefined) process.env[k] = v;
+  }
 } catch {
   // No credentials file yet (fresh VPS) — defaults + Settings UI will populate it.
 }
@@ -47,6 +66,7 @@ const envSchema = z.object({
   GOOGLE_ADS_CUSTOMER_ID: z.string().optional(),
   GOOGLE_ADS_DEVELOPER_TOKEN: z.string().optional(),
   GA4_PROPERTY_ID: z.string().optional(),
+  GA4_SERVICE_ACCOUNT_JSON: z.string().optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;
@@ -67,11 +87,25 @@ let ephemeralSecret: string | null = null;
 
 /** Re-read the credentials file and hot-apply values (used after Settings saves). */
 export function reloadCredentials(): Env {
+  // NOTE: process.loadEnvFile() never overwrites existing process.env vars,
+  // so rotated/cleared credentials saved from Settings would stay stale
+  // until restart. Parse the file ourselves and apply it authoritatively
+  // for credential keys (set present values, delete removed ones).
   try {
-    const p = credentialsPath();
-    if (existsSync(p)) process.loadEnvFile(p);
+    const fileValues = parseCredentialsFile(credentialsPath());
+    for (const field of CREDENTIAL_FIELDS) {
+      const v = fileValues.get(field.envName);
+      if (v === undefined || v === "") delete process.env[field.envName];
+      else process.env[field.envName] = v;
+    }
+    for (const [k, v] of fileValues) {
+      if (process.env[k] === undefined) process.env[k] = v;
+    }
   } catch { /* keep current env */ }
   const fresh = envSchema.parse(process.env);
+  // Object.assign alone would keep stale values for keys that became
+  // undefined (zod omits them), so clear credential keys first.
+  for (const field of CREDENTIAL_FIELDS) delete (env as Record<string, unknown>)[field.key];
   Object.assign(env, fresh);
   return env;
 }
@@ -90,13 +124,14 @@ export const CREDENTIAL_FIELDS: CredentialFieldDef[] = [
   { key: "UNITY_API_KEY", envName: "UNITY_API_KEY", label: "Unity Ads API Key", hint: "Unity Monetization → Settings → API management → Monetization Stats API" },
   { key: "INMOBI_API_KEY", envName: "INMOBI_API_KEY", label: "InMobi Reporting API Key", hint: "InMobi My Account → Account Settings → API Key tab" },
   { key: "INMOBI_USERNAME", envName: "INMOBI_USERNAME", label: "InMobi Username (email)", hint: "Account email used for session generation" },
-  { key: "LIFTOFF_REPORTING_API_KEY", envName: "LIFTOFF_REPORTING_API_KEY", label: "Liftoff Reporting API Key", hint: "Issued by Liftoff publisher support (pending)" },
+  { key: "LIFTOFF_REPORTING_API_KEY", envName: "LIFTOFF_REPORTING_API_KEY", label: "Liftoff Reporting API Key", hint: "Liftoff Monetize → Reports → Reporting API Key (issued by Liftoff support)" },
   { key: "GOOGLE_ADS_CUSTOMER_ID", envName: "GOOGLE_ADS_CUSTOMER_ID", label: "Google Ads Customer ID", hint: "10-digit Ads customer id (digits only)" },
-  { key: "GOOGLE_ADS_DEVELOPER_TOKEN", envName: "GOOGLE_ADS_DEVELOPER_TOKEN", label: "Google Ads Developer Token", hint: "Ads API Center → developer token (approval required for live data)" },
+  { key: "GOOGLE_ADS_DEVELOPER_TOKEN", envName: "GOOGLE_ADS_DEVELOPER_TOKEN", label: "Google Ads Developer Token (optional)", hint: "Optional — developer tokens were sunset 2026-09-09; leave blank unless Google issued you one" },
   { key: "GOOGLE_CLIENT_ID", envName: "GOOGLE_CLIENT_ID", label: "Google OAuth Client ID", hint: "Google Cloud Console → APIs & Services → Credentials (OAuth client)" },
   { key: "GOOGLE_CLIENT_SECRET", envName: "GOOGLE_CLIENT_SECRET", label: "Google OAuth Client Secret", hint: "Same OAuth client as above" },
   { key: "GOOGLE_REFRESH_TOKEN", envName: "GOOGLE_REFRESH_TOKEN", label: "Google Refresh Token", hint: "Mint via OAuth consent (adwords + analytics.readonly scopes)" },
   { key: "GA4_PROPERTY_ID", envName: "GA4_PROPERTY_ID", label: "GA4 Property ID", hint: "GA4 → Admin → Property details → Property ID (numbers only)" },
+  { key: "GA4_SERVICE_ACCOUNT_JSON", envName: "GA4_SERVICE_ACCOUNT_JSON", label: "GA4 Service Account JSON", hint: "Paste the service-account key file contents as one line (service account needs Viewer on the GA4 property). Alternative to the OAuth refresh token for GA4." },
 ];
 
 /** Status view for the Settings UI — present/length only, NEVER values. */
@@ -104,7 +139,7 @@ export function credentialStatus(): { envName: string; label: string; hint: stri
   return CREDENTIAL_FIELDS.map((f) => {
     const v = env[f.key];
     const s = typeof v === "string" ? v : "";
-    return { envName: f.envName, label: f.label, hint: f.hint, present: s.length > 8, length: s.length };
+    return { envName: f.envName, label: f.label, hint: f.hint, present: s.trim().length > 0, length: s.trim().length };
   });
 }
 
@@ -114,28 +149,25 @@ export function credentialStatus(): { envName: string; label: string; hint: stri
  */
 export function saveCredentials(updates: Record<string, string>): void {
   const path = credentialsPath();
-  const current = new Map<string, string>();
-  if (existsSync(path)) {
-    for (const line of readFileSync(path, "utf8").split(/\r?\n/)) {
-      const m = line.match(/^\s*(?:#\s*)?([A-Z_]+)\s*=\s*(.*)$/);
-      if (m) current.set(m[1]!, m[2]!.trim());
-    }
-  }
+  const current = parseCredentialsFile(path);
   for (const [k, v] of Object.entries(updates)) {
     if (v === "") current.delete(k);
     else current.set(k, v);
   }
   const order = ["PORT", "NODE_ENV", "DEMO_MODE", "DATABASE_URL", "AUTH_SECRET", "COOKIE_SECURE", ...CREDENTIAL_FIELDS.map((f) => f.envName), "META_PROPERTY_ID", "UNITY_ORG_ID", "INMOBI_ACCOUNT_ID", "API_TOKEN"];
+  // Quote values that would break .env parsing (whitespace, #, quotes —
+  // e.g. a pasted service-account JSON); parseCredentialsFile unquotes.
+  const encode = (v: string): string => (/[\s#"\\]/.test(v) ? JSON.stringify(v) : v);
   const lines: string[] = [];
   const written = new Set<string>();
   for (const k of order) {
     if (current.has(k)) {
-      lines.push(`${k}=${current.get(k)}`);
+      lines.push(`${k}=${encode(current.get(k)!)}`);
       written.add(k);
     }
   }
   for (const [k, v] of current) {
-    if (!written.has(k)) lines.push(`${k}=${v}`);
+    if (!written.has(k)) lines.push(`${k}=${encode(v)}`);
   }
   const tmp = `${path}.tmp`;
   writeFileSync(tmp, `${lines.join("\n")}\n`, { encoding: "utf8", mode: 0o600 });

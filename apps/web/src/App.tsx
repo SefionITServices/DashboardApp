@@ -213,7 +213,7 @@ function RevenueDashboard() {
               <div className="px-5 py-4">
                 <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-faint">Estimate-only</p>
                 <p className="tnum mt-1 text-[26px] font-semibold leading-none">{fmtUsd(data.summary.estimateOnlyUnreconciled)}</p>
-                <p className="mt-1.5 text-[12px] text-ink-muted">No payable counterpart yet (Liftoff pending, sunset) · {fmtNum(data.summary.totalImpressions)} impressions</p>
+                <p className="mt-1.5 text-[12px] text-ink-muted">No payable counterpart yet · {fmtNum(data.summary.totalImpressions)} impressions</p>
                 {data.comparison && <p className="tnum mt-0.5 text-[11px] text-ink-faint">total est. vs prev{cmpPct(data.summary.estimateMatched + data.summary.estimateOnlyUnreconciled, data.comparison.estimateTotal)}</p>}
               </div>
             </section>
@@ -248,7 +248,7 @@ function RevenueDashboard() {
                     )}
                     {s.lastAttemptAt && s.lastAttemptAt !== s.lastSyncedAt && (
                       <p className="tnum mt-0.5 text-[11px] text-ink-faint">
-                        Latest attempt {s.lastAttemptAt.slice(0, 16).replace("T", " ")} UTC{s.lastAttemptStatus === "error" ? " · failed" : s.lastAttemptStatus === "pending_credentials" ? " · skipped (credentials)" : " · succeeded"}
+                        Latest attempt {s.lastAttemptAt.slice(0, 16).replace("T", " ")} UTC{s.lastAttemptStatus === "error" ? " · failed" : s.lastAttemptStatus === "pending_credentials" ? " · not connected" : " · succeeded"}
                       </p>
                     )}
                     {!s.lastSyncedAt && s.lastAttemptStatus !== "ok" && (

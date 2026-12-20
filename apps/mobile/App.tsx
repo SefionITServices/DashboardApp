@@ -165,7 +165,7 @@ function DashboardScreen({ token, email, onLogout }: { token: string; email: str
                 <View style={styles.cardRow}>
                   <Text style={styles.cardName}>{n.name}</Text>
                   <Text style={styles.cardState}>
-                    {n.state === "OK" ? "Synced" : n.state === "PENDING_CREDENTIALS" ? "API key pending" : n.state === "THRESHOLD_SUPPRESSED" ? "Below threshold" : n.state === "SUNSET" ? "Ended 31 Dec 2026" : n.state.replace(/_/g, " ").toLowerCase()}
+                    {n.state === "OK" ? "Synced" : n.state === "PENDING_CREDENTIALS" ? "Payable not connected" : n.state === "THRESHOLD_SUPPRESSED" ? "Below threshold" : n.state === "SUNSET" ? "Ended 31 Dec 2026" : n.state.replace(/_/g, " ").toLowerCase()}
                   </Text>
                 </View>
                 <View style={styles.cardRow}>
