@@ -1,10 +1,11 @@
+import { desc, eq } from "drizzle-orm";
 import { getDb, schema } from "@safon/db";
 import { addDaysUtc, rangeBounds, utcToday } from "@safon/shared";
 import { env } from "../env.js";
 import { levelPlayConnector } from "../connectors/levelplay.js";
 import { payableConnectors } from "../connectors/payable.js";
 import { fetchGa4Daily, fetchGoogleAdsDaily, spendConfigured, type SpendRow } from "../connectors/spend.js";
-import { CredentialMissingError, type ConnectorRow, type NetworkConnector } from "../connectors/types.js";
+import { CredentialMissingError, PendingConnectorError, type ConnectorRow, type NetworkConnector } from "../connectors/types.js";
 
 /**
  * Daily sync orchestration (invoked by pg-boss at 06:00 UTC and by
@@ -32,7 +33,7 @@ export async function runSync(): Promise<{ ok: boolean; demo: boolean; rows: num
       summary.push({ id: conn.id, status: "ok", rows: rows.length });
       await recordRun(conn.id, connStart, true, rows.length, null);
     } catch (err) {
-      const status = err instanceof CredentialMissingError ? "pending_credentials" : `error: ${(err as Error).message}`;
+      const status = err instanceof CredentialMissingError || err instanceof PendingConnectorError ? "pending_credentials" : `error: ${(err as Error).message}`;
       summary.push({ id: conn.id, status, rows: 0 });
       await recordRun(conn.id, connStart, false, 0, status.slice(0, 500));
     }
@@ -147,7 +148,26 @@ async function recordRun(connector: string, startedAt: Date, ok: boolean, rowsFe
   }
 }
 
-/** pg-boss daily job — only starts when a DATABASE_URL exists (prod), never in pure demo. */
+/** Latest successful run across all connectors, or null if none recorded. */
+async function latestSuccessfulSyncAt(): Promise<Date | null> {
+  const db = getDb();
+  if (!db) return null;
+  const [row] = await db
+    .select({ startedAt: schema.syncRuns.startedAt })
+    .from(schema.syncRuns)
+    .where(eq(schema.syncRuns.ok, true))
+    .orderBy(desc(schema.syncRuns.startedAt))
+    .limit(1);
+  return row?.startedAt ?? null;
+}
+
+/**
+ * pg-boss daily job — only starts when a DATABASE_URL exists (prod), never in pure demo.
+ * Startup is resilient: if Postgres isn't up yet when the API boots, retry instead of
+ * silently never scheduling (the Dec-20 miss: API started before the DB container).
+ * Also catches up missed runs: if the last success is older than the 26h staleness
+ * alert threshold, sync immediately instead of waiting for the next 06:00 UTC tick.
+ */
 export async function startScheduler(): Promise<void> {
   if (!env.DATABASE_URL) {
     console.log("[scheduler] skipped — no DATABASE_URL (demo mode)");
@@ -155,8 +175,19 @@ export async function startScheduler(): Promise<void> {
   }
   try {
     const { PgBoss } = await import("pg-boss");
-    const boss = new PgBoss(env.DATABASE_URL);
-    await boss.start();
+    let boss: InstanceType<typeof PgBoss> | null = null;
+    for (let attempt = 1; attempt <= 30 && !boss; attempt++) {
+      try {
+        const candidate = new PgBoss(env.DATABASE_URL);
+        await candidate.start();
+        boss = candidate;
+      } catch (err) {
+        if (attempt === 30) throw err;
+        if (attempt === 1) console.warn("[scheduler] database not ready — retrying every 10s:", (err as Error).message);
+        await new Promise((r) => setTimeout(r, 10_000));
+      }
+    }
+    if (!boss) return;
     try {
       await boss.createQueue("sync-daily");
     } catch {
@@ -167,7 +198,14 @@ export async function startScheduler(): Promise<void> {
       await runSync();
     });
     console.log("[scheduler] pg-boss daily sync armed (06:00 UTC, 14-day lookback)");
+    const lastOk = await latestSuccessfulSyncAt().catch(() => null);
+    if (!lastOk || Date.now() - lastOk.getTime() > 26 * 60 * 60 * 1000) {
+      console.log(`[scheduler] catch-up sync triggered (last success ${lastOk ? lastOk.toISOString() : "never"})`);
+      void runSync()
+        .then((r) => console.log(`[scheduler] catch-up sync done: ok=${r.ok} rows=${r.rows}`))
+        .catch((err) => console.warn("[scheduler] catch-up sync failed:", (err as Error).message));
+    }
   } catch (err) {
-    console.warn("[scheduler] failed to start (non-fatal in demo):", (err as Error).message);
+    console.warn("[scheduler] failed to start after retries:", (err as Error).message);
   }
 }

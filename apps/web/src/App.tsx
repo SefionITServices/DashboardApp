@@ -15,6 +15,13 @@ import { LoginPage } from "./components/LoginPage";
 import { SettingsPage, type SettingsTab } from "./components/SettingsPage";
 
 type Page = "revenue" | "settings";
+const DASHBOARD_SECTIONS: ReadonlyArray<readonly [string, string]> = [
+  ["overview", "Overview"],
+  ["trend", "Trend"],
+  ["daily", "Daily"],
+  ["reconciliation", "Reconciliation"],
+  ["performance", "Performance"],
+];
 const RANGE_LABEL: Record<RangeKey, string> = { "7d": "7D", "14d": "14D", "30d": "30D", mtd: "MTD" };
 
 function pageFromHash(): Page {
@@ -29,12 +36,13 @@ function settingsTabFromHash(): SettingsTab {
 function RevenueDashboard() {
   const [range, setRange] = useState<RangeKey>("14d");
   const [appFilter, setAppFilter] = useState<string>(ALL_APPS);
+  const [activeSection, setActiveSection] = useState("overview");
   const todayIso = new Date().toISOString().slice(0, 10);
   const [customFrom, setCustomFrom] = useState(() => new Date(Date.now() - 13 * 86_400_000).toISOString().slice(0, 10));
   const [customTo, setCustomTo] = useState(todayIso);
   const [appliedCustom, setAppliedCustom] = useState(false);
   const [, startTransition] = useTransition();
-  const { data, isLoading, isFetching, isError, refetch } = useDashboard({
+  const { data, error, isLoading, isFetching, isError, refetch } = useDashboard({
     range,
     from: appliedCustom ? customFrom : undefined,
     to: appliedCustom ? customTo : undefined,
@@ -146,9 +154,32 @@ function RevenueDashboard() {
         </div>
       </section>
 
+      {data && (
+        <nav aria-label="Dashboard sections" className="mt-3 flex overflow-x-auto border-b border-hairline">
+          {DASHBOARD_SECTIONS.map(([id, label]) => (
+            <a
+              key={id}
+              href={`#${id}`}
+              onClick={(event) => {
+                event.preventDefault();
+                setActiveSection(id);
+                const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+                document.getElementById(id)?.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
+              }}
+              className={`shrink-0 border-b-2 px-3 py-2 text-[12px] font-medium transition ${activeSection === id ? "border-ink text-ink" : "border-transparent text-ink-muted hover:border-hairlineStrong hover:text-ink"}`}
+            >
+              {label}
+            </a>
+          ))}
+        </nav>
+      )}
+
       {isError && (
         <div className="mt-6 flex items-center justify-between border border-red-200 bg-red-50 px-4 py-3 text-[13px] text-bad" style={{ borderRadius: tokens.radius.md }}>
-          <span>Could not load the dashboard. Is the API running? Start it with <code className="rounded bg-white px-1 py-0.5 ring-1 ring-red-100">pnpm --filter @safon/api dev</code></span>
+          <span className="min-w-0">
+            Could not load the dashboard: {error instanceof Error ? error.message : "The dashboard request failed."}
+            <span className="mt-1 block text-[12px] text-ink-muted">Check the API connection, then retry. For local development, start it with <code className="rounded bg-white px-1 py-0.5 ring-1 ring-red-100">pnpm --filter @safon/api dev</code>.</span>
+          </span>
           <button type="button" onClick={() => void refetch()} className="ml-4 shrink-0 font-medium underline">Retry</button>
         </div>
       )}
@@ -156,43 +187,50 @@ function RevenueDashboard() {
 
       {data && (
         <main className="mt-5 space-y-4">
-          <AlertBanner alerts={data.alerts} />
-          <section aria-label="Headline reconciliation" className="grid grid-cols-2 border border-hairline bg-white lg:grid-cols-4" style={{ borderRadius: tokens.radius.lg }}>
-            <div className="border-b border-r border-hairline px-5 py-4 lg:border-b-0">
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-payable">Payable truth</p>
-              <p className="tnum mt-1 text-[26px] font-semibold leading-none">{fmtUsd(data.summary.payableMatched)}</p>
-              <p className="mt-1.5 text-[12px] text-ink-muted">What networks will actually pay · matched networks</p>
-              {data.comparison && <p className="tnum mt-0.5 text-[11px] text-ink-faint">vs prev period{cmpPct(data.summary.payableMatched, data.comparison.payableMatched)}</p>}
-            </div>
-            <div className="border-b border-hairline px-5 py-4 lg:border-b-0 lg:border-r">
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-estimate">LevelPlay estimate</p>
-              <p className="tnum mt-1 text-[26px] font-semibold leading-none text-estimate">{fmtUsd(data.summary.estimateMatched)}</p>
-              <p className="mt-1.5 text-[12px] text-ink-muted">Same matched subset, mediation estimate</p>
-              {data.comparison && <p className="tnum mt-0.5 text-[11px] text-ink-faint">vs prev period{cmpPct(data.summary.estimateMatched, data.comparison.estimateMatched)}</p>}
-            </div>
-            <div className="border-r border-hairline px-5 py-4">
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-faint">Reconciliation delta</p>
-              <p className={`tnum mt-1 text-[26px] font-semibold leading-none ${varianceTone(data.summary.variancePct) === "bad" ? "text-bad" : varianceTone(data.summary.variancePct) === "warn" ? "text-warn" : ""}`}>
-                {data.summary.varianceAbs === null ? "—" : `${data.summary.varianceAbs > 0 ? "+" : ""}${fmtUsd(data.summary.varianceAbs)}`}
-                <span className="ml-2 text-[15px] font-medium">{fmtPct(data.summary.variancePct)}</span>
-              </p>
-              <p className="mt-1.5 text-[12px] text-ink-muted">Estimate − payable · alerts fire on settled days only</p>
-            </div>
-            <div className="px-5 py-4">
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-faint">Estimate-only</p>
-              <p className="tnum mt-1 text-[26px] font-semibold leading-none">{fmtUsd(data.summary.estimateOnlyUnreconciled)}</p>
-              <p className="mt-1.5 text-[12px] text-ink-muted">No payable counterpart yet (Liftoff pending, sunset) · {fmtNum(data.summary.totalImpressions)} impressions</p>
-              {data.comparison && <p className="tnum mt-0.5 text-[11px] text-ink-faint">total est. vs prev{cmpPct(data.summary.estimateMatched + data.summary.estimateOnlyUnreconciled, data.comparison.estimateTotal)}</p>}
+          <section id="overview" className="scroll-mt-5 space-y-4">
+            <AlertBanner alerts={data.alerts} />
+            <section aria-label="Headline reconciliation" className="grid grid-cols-2 border border-hairline bg-white lg:grid-cols-4" style={{ borderRadius: tokens.radius.lg }}>
+              <div className="border-b border-r border-hairline px-5 py-4 lg:border-b-0">
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-payable">Payable truth</p>
+                <p className="tnum mt-1 text-[26px] font-semibold leading-none">{fmtUsd(data.summary.payableMatched)}</p>
+                <p className="mt-1.5 text-[12px] text-ink-muted">What networks will actually pay · matched networks</p>
+                {data.comparison && <p className="tnum mt-0.5 text-[11px] text-ink-faint">vs prev period{cmpPct(data.summary.payableMatched, data.comparison.payableMatched)}</p>}
+              </div>
+              <div className="border-b border-hairline px-5 py-4 lg:border-b-0 lg:border-r">
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-estimate">LevelPlay estimate</p>
+                <p className="tnum mt-1 text-[26px] font-semibold leading-none text-estimate">{fmtUsd(data.summary.estimateMatched)}</p>
+                <p className="mt-1.5 text-[12px] text-ink-muted">Same matched subset, mediation estimate</p>
+                {data.comparison && <p className="tnum mt-0.5 text-[11px] text-ink-faint">vs prev period{cmpPct(data.summary.estimateMatched, data.comparison.estimateMatched)}</p>}
+              </div>
+              <div className="border-r border-hairline px-5 py-4">
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-faint">Reconciliation delta</p>
+                <p className={`tnum mt-1 text-[26px] font-semibold leading-none ${varianceTone(data.summary.variancePct) === "bad" ? "text-bad" : varianceTone(data.summary.variancePct) === "warn" ? "text-warn" : ""}`}>
+                  {data.summary.varianceAbs === null ? "—" : `${data.summary.varianceAbs > 0 ? "+" : ""}${fmtUsd(data.summary.varianceAbs)}`}
+                  <span className="ml-2 text-[15px] font-medium">{fmtPct(data.summary.variancePct)}</span>
+                </p>
+                <p className="mt-1.5 text-[12px] text-ink-muted">Estimate − payable · alerts fire on settled days only</p>
+              </div>
+              <div className="px-5 py-4">
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-faint">Estimate-only</p>
+                <p className="tnum mt-1 text-[26px] font-semibold leading-none">{fmtUsd(data.summary.estimateOnlyUnreconciled)}</p>
+                <p className="mt-1.5 text-[12px] text-ink-muted">No payable counterpart yet (Liftoff pending, sunset) · {fmtNum(data.summary.totalImpressions)} impressions</p>
+                {data.comparison && <p className="tnum mt-0.5 text-[11px] text-ink-faint">total est. vs prev{cmpPct(data.summary.estimateMatched + data.summary.estimateOnlyUnreconciled, data.comparison.estimateTotal)}</p>}
+              </div>
+            </section>
+            <div id="spend">
+              <SpendCard spend={data.spend} payableMatched={data.summary.payableMatched} />
             </div>
           </section>
 
-          <SpendCard spend={data.spend} payableMatched={data.summary.payableMatched} />
+          <div id="trend" className="scroll-mt-5">
+            <GapChart data={data} />
+          </div>
 
-          <GapChart data={data} />
+          <div id="daily" className="scroll-mt-5">
+            <DailyTable data={data} />
+          </div>
 
-          <DailyTable data={data} />
-
-          <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_300px]">
+          <div id="reconciliation" className="scroll-mt-5 grid gap-4 xl:grid-cols-[minmax(0,1fr)_300px]">
             <ReconTable data={data} />
             <aside aria-label="Sync health" className="h-fit border border-hairline bg-white px-5 py-4" style={{ borderRadius: tokens.radius.lg }}>
               <h2 className="text-[13px] font-semibold tracking-wide">Sync health</h2>
@@ -202,17 +240,29 @@ function RevenueDashboard() {
                   <li key={s.networkId} className="py-2.5">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-[13px] font-medium">{s.label}</span>
-                      <span className={`h-2 w-2 rounded-full ${s.state === "OK" ? "bg-emerald-600" : s.state === "PENDING_CREDENTIALS" || s.state === "THRESHOLD_SUPPRESSED" ? "bg-amber-500" : "bg-stone-300"}`} aria-label={s.state} />
+                      <span className={`h-2 w-2 rounded-full ${s.state === "OK" || s.state === "VERIFIED_ZERO" ? "bg-emerald-600" : s.state === "SYNC_ERROR" ? "bg-red-600" : s.state === "PENDING_CREDENTIALS" || s.state === "THRESHOLD_SUPPRESSED" ? "bg-amber-500" : "bg-stone-300"}`} aria-label={s.state} />
                     </div>
                     <p className="mt-0.5 text-[12px] leading-relaxed text-ink-muted">{s.detail}</p>
-                    {s.lastSyncedAt && <p className="tnum mt-0.5 text-[11px] text-ink-faint">Last sync {s.lastSyncedAt.slice(0, 16).replace("T", " ")} UTC</p>}
+                    {s.lastSyncedAt && (
+                      <p className="tnum mt-0.5 text-[11px] text-ink-faint">Last successful sync {s.lastSyncedAt.slice(0, 16).replace("T", " ")} UTC</p>
+                    )}
+                    {s.lastAttemptAt && s.lastAttemptAt !== s.lastSyncedAt && (
+                      <p className="tnum mt-0.5 text-[11px] text-ink-faint">
+                        Latest attempt {s.lastAttemptAt.slice(0, 16).replace("T", " ")} UTC{s.lastAttemptStatus === "error" ? " · failed" : s.lastAttemptStatus === "pending_credentials" ? " · skipped (credentials)" : " · succeeded"}
+                      </p>
+                    )}
+                    {!s.lastSyncedAt && s.lastAttemptStatus !== "ok" && (
+                      <p className="mt-0.5 text-[11px] text-ink-faint">No successful sync recorded</p>
+                    )}
                   </li>
                 ))}
               </ul>
             </aside>
           </div>
 
-          <PerformanceTable data={data} />
+          <div id="performance" className="scroll-mt-5">
+            <PerformanceTable data={data} />
+          </div>
 
           <footer className="pt-2 text-[12px] leading-relaxed text-ink-muted">
             <p>

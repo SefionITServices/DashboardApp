@@ -134,6 +134,8 @@ export interface SyncSource {
   state: DataState;
   detail: string;
   lastSyncedAt: string | null;
+  lastAttemptAt: string | null;
+  lastAttemptStatus: "ok" | "pending_credentials" | "error" | null;
 }
 
 export interface DashboardResponse {

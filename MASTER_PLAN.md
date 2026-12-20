@@ -29,7 +29,7 @@ Safon monetization is split across LevelPlay (mediation *estimate*) and each ad 
 
 ```
 apps/web (React 19.3, Vite, :5173) ─┐
-apps/mobile (Expo SDK 58) ──────────┼─► apps/api (Hono, :3001) ─► connectors ─► LevelPlay / Meta / Unity / InMobi / Liftoff APIs
+apps/mobile (Expo SDK 58) ──────────┼─► apps/api (Hono, :3002) ─► connectors ─► LevelPlay / Meta / Unity / InMobi / Liftoff APIs
 packages/shared (types, Zod, KPI math, tokens, demo-data generator) │
 packages/db (Drizzle schema, client, seed) ─────────────────────────┘
 PostgreSQL 16 (docker-compose, :5432) ◄── pg-boss scheduler (daily 06:00 UTC, rolling 14-day lookback UPSERT)
@@ -76,7 +76,7 @@ Keys enter via secure entry only — never chat, files, or code. Identifiers (no
 pnpm install
 docker compose up -d db        # Postgres 16 on :5432 (db: safon_ads)
 pnpm --filter @safon/db db:push  # create schema (or rely on demo mode without DB)
-pnpm dev                       # api :3001 + web :5173 ; DEMO_MODE=true by default
+pnpm dev                       # api :3002 + web :5173 ; DEMO_MODE=true by default
 pnpm --filter @safon/mobile start  # Expo (press w/a/i, or scan QR with Expo Go)
 ```
 Without real credentials the API serves deterministic demo data seeded around the real 2026-12-17 Meta discrepancy, so the full UI is reviewable today. Set real keys in `apps/api/.env` (see `.env.example`) and `DEMO_MODE=false` to go live per-network.

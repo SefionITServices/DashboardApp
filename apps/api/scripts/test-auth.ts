@@ -2,7 +2,7 @@
  * Auth E2E probe (throwaway admin). Prints outcomes only — never passwords/tokens.
  * Run: pnpm --filter @safon/api exec tsx scripts/test-auth.ts
  */
-const BASE = "http://localhost:3001";
+const BASE = "http://localhost:3002";
 let cookie = "";
 
 async function call(path: string, init?: RequestInit) {

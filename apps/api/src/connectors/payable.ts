@@ -1,5 +1,5 @@
 import { env } from "../env.js";
-import { CredentialMissingError, asRows, fetchJsonRetry, num, str, type ConnectorRow, type FetchWindow, type NetworkConnector } from "./types.js";
+import { CredentialMissingError, PendingConnectorError, asRows, fetchJsonRetry, num, str, type ConnectorRow, type FetchWindow, type NetworkConnector } from "./types.js";
 import type { AdFormat } from "@safon/shared";
 
 /**
@@ -226,9 +226,12 @@ export const liftoffConnector: NetworkConnector = {
   id: "liftoff",
   label: "Liftoff (payable)",
   async fetchDaily(_w: FetchWindow): Promise<ConnectorRow[]> {
-    // Blocked until Liftoff issues the Reporting API Key (requested 2026-12-06).
+    // Publisher (Monetize) reporting endpoint mapping is not implemented yet (v3):
+    // a Reporting API Key alone does not enable sync — the publisher API contract
+    // (endpoint + auth: Reporting API Key/ID + Secret Token) must be verified with
+    // Liftoff first. Classify as pending, not a sync failure.
     if (!env.LIFTOFF_REPORTING_API_KEY) throw new CredentialMissingError("liftoff");
-    throw new Error("liftoff: connector endpoint mapping pending API key issuance — see MASTER_PLAN phase v3");
+    throw new PendingConnectorError("liftoff", "publisher connector implementation pending (v3) — endpoint mapping awaiting verification with Liftoff support");
   },
 };
 

@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { DashboardResponse, RangeKey } from "@safon/shared";
 
 /** In Docker/VPS deploys the web app is served same-origin behind nginx (/api proxy).
- *  In local dev Vite runs on :5173 and the API on :3001 (CORS + credentials allow it). */
+ *  In local dev Vite runs on :5173 and the API on :3002 (CORS + credentials allow it). */
 const API_BASE = (import.meta.env.VITE_API_URL as string | undefined) ?? "";
 
 export const UNAUTHORIZED_EVENT = "safon-unauthorized";

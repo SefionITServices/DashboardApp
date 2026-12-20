@@ -12,7 +12,7 @@ sudo usermod -aG docker $USER   # then log out/in once
 ```
 
 Open ports **80** (and 443 later) in your VPS firewall/security group.
-Do **not** expose 3001 or 5432 — they are internal-only by design.
+Do **not** expose 3002 or 5432 — they are internal-only by design.
 
 ## 2. Get the code and configure secrets
 

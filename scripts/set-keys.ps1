@@ -46,7 +46,7 @@ if (Test-Path $envPath) {
   if ($m) { $demoMode = $m.Matches[0].Groups[1].Value }
 }
 
-$lines = @("PORT=3001", "DEMO_MODE=$demoMode")
+$lines = @("PORT=3002", "DEMO_MODE=$demoMode")
 foreach ($k in $keys) {
   if ($values.ContainsKey($k)) { $lines += "$k=$($values[$k])" }
   else { $lines += "#$k=" }

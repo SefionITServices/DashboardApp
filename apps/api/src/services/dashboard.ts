@@ -69,22 +69,29 @@ export async function getDashboard(q: DashboardQuery = {}): Promise<DashboardRes
     maturity: maturityFor(r.date),
   }));
 
-  // Latest successful sync per connector → per-network sync-health timestamps.
+  // Keep the latest attempt and latest success separately so failed pulls do
+  // not masquerade as healthy just because older rows are still available.
   const syncTimes: Partial<Record<NetworkId, string | null>> = {};
+  const syncAttempts: NonNullable<Parameters<typeof buildDashboard>[2]>["syncAttempts"] = {};
+  let levelplayAttempt: NonNullable<Parameters<typeof buildDashboard>[2]>["levelplayAttempt"];
+  let levelplayLastSyncedAt: string | undefined;
   try {
     const runs = await db.select().from(schema.syncRuns).orderBy(desc(schema.syncRuns.startedAt)).limit(200);
-    const seen = new Set<string>();
+    const seenAttempts = new Set<string>();
+    const seenSuccesses = new Set<string>();
     for (const run of runs) {
-      if (!run.ok || seen.has(run.connector)) continue;
-      seen.add(run.connector);
       const ts = run.startedAt.toISOString();
       const net = CONNECTOR_TO_NETWORK[run.connector];
-      if (net && !syncTimes[net]) syncTimes[net] = ts;
-      if (run.connector === "levelplay") {
-        for (const id of ["meta", "unity_ads", "inmobi", "liftoff", "ironsource_ads"] as NetworkId[]) {
-          syncTimes[id] ??= ts;
-        }
+      if (!seenAttempts.has(run.connector)) {
+        seenAttempts.add(run.connector);
+        const status = run.ok ? "ok" : run.error === "pending_credentials" ? "pending_credentials" : "error";
+        if (net) syncAttempts[net] = { at: ts, status };
+        if (run.connector === "levelplay") levelplayAttempt = { at: ts, status };
       }
+      if (!run.ok || seenSuccesses.has(run.connector)) continue;
+      seenSuccesses.add(run.connector);
+      if (net) syncTimes[net] = ts;
+      if (run.connector === "levelplay") levelplayLastSyncedAt = ts;
     }
   } catch {
     // sync_runs may not exist on very old DBs — health panel degrades gracefully.
@@ -116,6 +123,6 @@ export async function getDashboard(q: DashboardQuery = {}): Promise<DashboardRes
 
   return buildDashboard(metrics, win.range, {
     demo: false, from: win.from, to: win.to, custom: win.custom, appId,
-    previousMetrics: metrics, syncTimes, spend,
+    previousMetrics: metrics, syncTimes, syncAttempts, levelplayAttempt, levelplayLastSyncedAt, spend,
   });
 }

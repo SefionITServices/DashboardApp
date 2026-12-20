@@ -16,7 +16,7 @@ const C = {
   hairline: "#E7E5E4", payable: "#047857", estimate: "#64748B", bad: "#B91C1C", warn: "#B45309",
 };
 
-const API_BASE = process.env.EXPO_PUBLIC_API_URL ?? (Platform.OS === "android" ? "http://10.0.2.2:3001" : "http://localhost:3001");
+const API_BASE = process.env.EXPO_PUBLIC_API_URL ?? (Platform.OS === "android" ? "http://10.0.2.2:3002" : "http://localhost:3002");
 const TOKEN_KEY = "safon_token";
 const EMAIL_KEY = "safon_email";
 const RANGE_LABEL: Record<RangeKey, string> = { "7d": "7D", "14d": "14D", "30d": "30D", mtd: "MTD" };

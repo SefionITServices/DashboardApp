@@ -100,6 +100,10 @@ export interface BuildDashboardOpts {
   previousMetrics?: DailyMetric[];
   /** Last successful sync instant per network (ISO strings) for sync-health UI + missed-sync alert. */
   syncTimes?: Partial<Record<NetworkId, string | null>>;
+  /** Latest sync attempt per network, including failures, for accurate health reporting. */
+  syncAttempts?: Partial<Record<NetworkId, { at: string; status: "ok" | "pending_credentials" | "error" }>>;
+  levelplayAttempt?: { at: string; status: "ok" | "pending_credentials" | "error" };
+  levelplayLastSyncedAt?: string;
   spend?: SpendSummary;
 }
 
@@ -166,6 +170,9 @@ export function buildDashboard(metrics: DailyMetric[], range: RangeKey, opts: Bu
       }
       else if (payableRevenue === null && mine.some((r) => r.state === "THRESHOLD_SUPPRESSED")) derivedState = "THRESHOLD_SUPPRESSED";
     }
+    const attempt = opts.syncAttempts?.[networkId];
+    if (attempt?.status === "error") derivedState = "SYNC_ERROR";
+    else if (attempt?.status === "pending_credentials" && derivedState !== "SUNSET") derivedState = "PENDING_CREDENTIALS";
     return {
       networkId, name: NETWORK_META[networkId].name,
       state: derivedState,
@@ -231,10 +238,13 @@ export function buildDashboard(metrics: DailyMetric[], range: RangeKey, opts: Bu
       }
     }
     if (n.state === "SYNC_ERROR") {
+      const attemptFailed = opts.syncAttempts?.[n.networkId]?.status === "error";
       alerts.push({
         id: `sync-error-${n.networkId}`, level: "bad", networkId: n.networkId,
-        title: `${n.name}: no synced rows`,
-        detail: "Connector error or missing credentials — check Settings → Test connection, then Run sync now.",
+        title: `${n.name}: ${attemptFailed ? "latest sync failed" : "no synced rows"}`,
+        detail: attemptFailed
+          ? "Previously synced data is retained. Check Settings → Test connection, then run sync again."
+          : "Connector error or missing credentials — check Settings → Test connection, then Run sync now.",
       });
     } else if (n.state === "THRESHOLD_SUPPRESSED") {
       alerts.push({
@@ -244,8 +254,15 @@ export function buildDashboard(metrics: DailyMetric[], range: RangeKey, opts: Bu
       });
     }
   }
+  if (opts.levelplayAttempt?.status === "error") {
+    alerts.push({
+      id: "sync-error-levelplay", level: "bad",
+      title: "LevelPlay estimate sync failed",
+      detail: "Previously synced estimates are retained. Check Settings → Test connection, then run sync again.",
+    });
+  }
   if (!opts.demo) {
-    const times = Object.values(opts.syncTimes ?? {}).filter((t): t is string => Boolean(t));
+    const times = [...Object.values(opts.syncTimes ?? {}), opts.levelplayLastSyncedAt].filter((t): t is string => Boolean(t));
     const latest = times.length ? times.map((t) => Date.parse(t)).sort((a, b) => b - a)[0]! : null;
     if (latest === null || Date.now() - latest > 26 * 60 * 60 * 1000) {
       alerts.push({
@@ -278,10 +295,23 @@ export function buildDashboard(metrics: DailyMetric[], range: RangeKey, opts: Bu
     series, networks,
     sync: NETWORK_IDS.map((networkId) => ({
       networkId, label: NETWORK_META[networkId].name, state: networks.find((n) => n.networkId === networkId)?.state ?? networkState(networkId, today),
-      detail: syncDetail(networkId, today, networks.find((n) => n.networkId === networkId)?.state ?? "OK"),
+      detail: syncAttemptsDetail(opts.syncAttempts?.[networkId], networkId, today, networks.find((n) => n.networkId === networkId)?.state ?? "OK"),
       lastSyncedAt: opts.syncTimes?.[networkId] ?? (opts.demo ? `${today}T06:00:00.000Z` : null),
+      lastAttemptAt: opts.syncAttempts?.[networkId]?.at ?? (opts.demo ? `${today}T06:00:00.000Z` : null),
+      lastAttemptStatus: opts.syncAttempts?.[networkId]?.status ?? (opts.demo ? "ok" : null),
     })),
   };
+}
+
+function syncAttemptsDetail(
+  attempt: { at: string; status: "ok" | "pending_credentials" | "error" } | undefined,
+  networkId: NetworkId,
+  today: string,
+  state: DataState,
+): string {
+  if (attempt?.status === "error") return "Latest sync failed — previously synced data is retained. Check Settings → Test connection.";
+  if (attempt?.status === "pending_credentials") return "Sync skipped because connector credentials are missing. Check Settings → API Keys.";
+  return syncDetail(networkId, today, state);
 }
 
 function syncDetail(networkId: NetworkId, today: string, state: DataState = "OK"): string {

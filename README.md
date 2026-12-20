@@ -8,7 +8,7 @@ Private revenue-operations dashboard: **LevelPlay mediation estimates vs network
 |---|---|---|
 | `apps/web` | React **19.3.0** + Vite 7 + Tailwind v4 + Recharts 3 + TanStack Query | 5173 |
 | `apps/mobile` | Expo **SDK 58** (RN 0.88.2, React 19.3.0) | Expo dev server |
-| `apps/api` | Hono on Node 22 | 3001 |
+| `apps/api` | Hono on Node 22 | 3002 |
 | `packages/shared` | Types + Zod + KPI math + design tokens + demo generator (web/mobile/API emit identical numbers) | — |
 | `packages/db` | Drizzle ORM + PostgreSQL 16 (`NUMERIC(14,6)` money) | 5432 |
 
@@ -18,7 +18,7 @@ React is pinned to `19.3.0` in web and mobile because Expo SDK 58's native rende
 
 ```powershell
 pnpm install
-pnpm dev                                   # API :3001 + Web :5173 (DEMO_MODE=true by default)
+pnpm dev                                   # API :3002 + Web :5173 (DEMO_MODE=true by default)
 # open http://localhost:5173
 pnpm --filter @safon/mobile start          # Expo — press w/a/i or scan the QR with Expo Go
 ```

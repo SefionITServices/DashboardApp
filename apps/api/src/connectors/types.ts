@@ -39,6 +39,14 @@ export class CredentialMissingError extends Error {
   }
 }
 
+/** Connector exists but its API mapping/implementation is not ready yet (e.g. Liftoff v3). Recorded as pending, never as a sync error. */
+export class PendingConnectorError extends Error {
+  readonly code = "CONNECTOR_PENDING";
+  constructor(connector: string, detail: string) {
+    super(`${connector}: ${detail}`);
+  }
+}
+
 export async function fetchJsonRetry(url: string, init: RequestInit, attempts = 3): Promise<unknown> {
   let lastErr: unknown;
   for (let i = 0; i < attempts; i++) {

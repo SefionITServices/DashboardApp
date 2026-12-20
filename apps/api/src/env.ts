@@ -22,7 +22,7 @@ try {
 }
 
 const envSchema = z.object({
-  PORT: z.coerce.number().int().positive().default(3001),
+  PORT: z.coerce.number().int().positive().default(3002),
   NODE_ENV: z.string().default("development"),
   DEMO_MODE: z.enum(["true", "false"]).default("true").transform((v) => v === "true"),
   DATABASE_URL: z.string().optional(),

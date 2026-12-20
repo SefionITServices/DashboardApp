@@ -7,7 +7,7 @@ import { inmobiConnector, liftoffConnector, metaConnector, unityConnector } from
 import { resetInMobiSession } from "../connectors/payable.js";
 import { resetLevelPlayAuthCache } from "../connectors/levelplay.js";
 import { fetchGa4Daily, fetchGoogleAdsDaily, resetGoogleTokenCache } from "../connectors/spend.js";
-import { CredentialMissingError } from "../connectors/types.js";
+import { CredentialMissingError, PendingConnectorError } from "../connectors/types.js";
 import { runSync } from "../services/sync.js";
 import { addDaysUtc, utcToday } from "@safon/shared";
 
@@ -63,6 +63,9 @@ settingsRoutes.post("/test/:id", requireAuth, requireAdmin, async (c) => {
   } catch (err) {
     if (err instanceof CredentialMissingError) {
       return c.json({ id, label: target.label, ok: false, pending: true, error: "Credentials not set yet" });
+    }
+    if (err instanceof PendingConnectorError) {
+      return c.json({ id, label: target.label, ok: false, pending: true, error: (err as Error).message.slice(0, 220) });
     }
     return c.json({ id, label: target.label, ok: false, error: (err as Error).message.slice(0, 220) });
   }
